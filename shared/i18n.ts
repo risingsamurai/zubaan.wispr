@@ -1,4 +1,5 @@
 // shared/i18n.ts — Internationalization strings for Zubaan
+import { sayExample } from './sayExamples.js';
 // All UI text and spoken replies live here. No hard-coded English in components.
 
 import type { Language } from './types.js';
@@ -889,7 +890,7 @@ const BRAIN_UI: Record<VoiceAckLang, Record<BrainUiKey, string>> = {
     modeClassic: 'Classic (fixed rules, no network)',
     modeAuto: 'Auto (Gemini first, then Classic)',
     modeAi: 'AI (any configured provider)',
-    modeHelp: 'Say "Gemini mode karo", "Classic mode karo" or "Auto mode karo". Gemini only picks tools; saving always needs your "haan".',
+    modeHelp: 'Say "switch to Gemini mode", "switch to Classic mode" or "switch to Auto mode". Gemini only picks tools; saving always needs your yes.',
     fallbackTitle: 'Running on Classic',
     notUnderstoodTitle: "Didn't understand",
     geminiModeOn: 'Gemini mode on',
@@ -1078,7 +1079,7 @@ const HELP: Record<VoiceAckLang, Record<HelpScreen, HelpContent>> = {
     chainmind: { what: ['Parts and material your orders need.', 'Each part shows which orders it affects.'], link: 'A delayed part here shows up as risk in FutureSight.' },
     futuresight: { what: ['Orders that may be late, with the reason.', 'This is a forecast (anumaan), not a certainty.'], link: 'Built from delayed parts in ChainMind.' },
     'visual-promise': { what: ['Design and measurement details agreed with the customer.', 'Each spec belongs to an order.'], link: 'Tap "Open order" to see the order a spec belongs to.' },
-    'dispute-twin': { what: ['Orders where the customer said "Nahi" show here.', 'Your version and the customer\'s, side by side.'], link: 'Appears as soon as the customer taps "Nahi" on their link.' },
+    'dispute-twin': { what: ['Orders where the customer said "No" show here.', 'Your version and the customer\'s, side by side.'], link: 'Appears as soon as the customer taps "No" on their link.' },
     'service-dna': { what: ['Past service of a customer\'s vehicle or item.', 'Work done, cost and next service date.'], link: 'The "Service" row inside an order opens this.' },
     'daily-hisaab': { what: ['Collected, balance due and total booked.', 'Updates right after every payment.'], link: 'Payments from Promise Ledger land here.' },
     settings: { what: ['Choose the brain mode: Gemini, Classic or Auto.', 'Classic mode works without any key.'] },
@@ -1143,7 +1144,7 @@ const HELP_LABELS: Record<VoiceAckLang, Record<HelpLabelKey, string>> = {
 export function helpContent(lang: string | null | undefined, screen: HelpScreen): HelpContent & { say: string[] } {
   const l = voiceAckLang(lang);
   const c = HELP[l][screen] || HELP.hi[screen];
-  return { ...c, say: HELP_COMMANDS[screen] };
+  return { ...c, say: HELP_COMMANDS[screen].map((x) => sayExample(x, lang)) };
 }
 
 export function helpLabel(lang: string | null | undefined, key: HelpLabelKey): string {

@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
-import { db } from '../db.js';
+import { db, getOwnerSetting, setOwnerSetting } from '../db.js';
 import { geminiSpeak, GEMINI_TTS_VOICE } from '../providers/geminiTts.js';
 import { geminiTranslate, ANUVAAD_ERRORS } from '../providers/geminiTranslate.js';
 import { isAnuvaadLang } from '@zubaan/shared';
@@ -162,6 +162,8 @@ apiRouter.get('/config', (req, res) => {
   res.json({
     speech_provider: process.env.SPEECH_PROVIDER || 'browser',
     voice_mode: voiceMode(),
+    // the ONE app language (screen text + her voice), saved per owner; English when never chosen
+    app_language: getOwnerSetting('app_language') || 'en-IN',
     live_voice: process.env.GEMINI_BROWSER_LIVE_VOICE || LIVE_BROWSER_VOICE_DEFAULT,
     has_sarvam: Boolean(process.env.SARVAM_API_KEY),
     has_wispr: Boolean(process.env.WISPR_API_KEY),
@@ -180,7 +182,8 @@ apiRouter.get('/config', (req, res) => {
 
 // POST /api/config (Update public_base_url, speech_provider, and brain_mode)
 apiRouter.post('/config', (req, res) => {
-  const { public_base_url, speech_provider, brain_mode } = req.body;
+  const { public_base_url, speech_provider, brain_mode, app_language } = req.body;
+  if (typeof app_language === 'string' && ['hi-IN', 'en-IN', 'kn-IN', 'mr-IN'].includes(app_language)) setOwnerSetting('app_language', app_language);
   if (typeof public_base_url === 'string') {
     process.env.PUBLIC_BASE_URL = public_base_url.trim();
   }
@@ -197,6 +200,7 @@ apiRouter.post('/config', (req, res) => {
     public_base_url: process.env.PUBLIC_BASE_URL || '',
     speech_provider: process.env.SPEECH_PROVIDER || 'browser',
     brain_mode: getEffectiveBrainMode(),
+    app_language: getOwnerSetting('app_language') || 'en-IN',
     has_llm_key: hasKey,
     has_gemini_key: Boolean(process.env.GEMINI_API_KEY),
     llm_provider: brain.provider,
@@ -302,6 +306,7 @@ apiRouter.post('/demo-data/clear', (req, res) => {
 apiRouter.post('/demo-data/seed', (req, res) => {
   try {
     seedData(true);
+    setOwnerSetting('app_language', 'en-IN'); // demo reset: the app starts in English
     broadcastDataChange('data.seeded');
     res.json({ ok: true, message: 'Demo data load ho gaya.' });
   } catch (err: any) {
@@ -329,6 +334,7 @@ apiRouter.post('/demo-reset', (req, res) => {
     DELETE FROM customers;
   `);
   seedData(true);
+  setOwnerSetting('app_language', 'en-IN'); // demo reset: the app starts in English
   broadcastDataChange('data.reset');
   res.json({ success: true, message: 'Demo data reset successfully.' });
 });

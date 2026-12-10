@@ -532,7 +532,7 @@ export const Settings: React.FC<{ language?: string }> = ({ language: uiLang = '
               data-voice="st-toggle-matrix"
               className="px-3 py-1 bg-[#1f1f1f] hover:bg-[#282828] text-gray-300 rounded text-xs font-mono border border-[#333]"
             >
-              {showMatrix ? 'Matrix Chupao' : 'Matrix Dikhao (22 Languages)'}
+              {showMatrix ? tx('Matrix Chupao') : tx('Matrix Dikhao (22 Languages)')}
             </button>
           </div>
 

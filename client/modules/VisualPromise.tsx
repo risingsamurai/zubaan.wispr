@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { linkUi } from '@zubaan/shared';
+import { sayExample, getUiLang } from '@zubaan/shared';
 import { useDataChanged } from '../voice/dataChanged.js';
 import { tx } from '@zubaan/shared';
 
@@ -28,9 +29,9 @@ export const VisualPromise: React.FC<{ language?: string; onOpenOrder?: (id: num
 
       <div className="bg-[#16213e] border border-[#0f3460] p-3 rounded-xl flex items-center justify-between text-xs text-gray-300">
         <span className="font-semibold text-[#e94560]">{tx("Bolo (Voice commands):")}</span>
-        <span>"Kurte ka collar round, sleeve full, colour blue"</span>
-        <span>"colour maroon kar do"</span>
-        <span>"spec bhejo"</span>
+        <span>"{sayExample("Kurte ka collar round, sleeve full, colour blue", getUiLang())}"</span>
+        <span>"{sayExample("colour maroon kar do", getUiLang())}"</span>
+        <span>"{sayExample("spec bhejo", getUiLang())}"</span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

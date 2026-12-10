@@ -9,6 +9,8 @@ export type UiLang = 'hi' | 'en' | 'kn' | 'mr';
 export const UI_TEXT_UNREVIEWED: UiLang[] = ['kn', 'mr'];
 
 export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
+  'Matrix Chupao': ['Hide matrix', 'ಮ್ಯಾಟ್ರಿಕ್ಸ್ ಮರೆಮಾಡಿ', 'मॅट्रिक्स लपवा'],
+  'Matrix Dikhao (22 Languages)': ['Show matrix (22 languages)', 'ಮ್ಯಾಟ್ರಿಕ್ಸ್ ತೋರಿಸಿ (22 ಭಾಷೆ)', 'मॅट्रिक्स दाखवा (22 भाषा)'],
   'Aaj': ['Today', 'ಇಂದು', 'आज'],
   'Is hafte': ['This week', 'ಈ ವಾರ', 'या आठवड्यात'],
   'Is mahine': ['This month', 'ಈ ತಿಂಗಳು', 'या महिन्यात'],
@@ -103,7 +105,7 @@ export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
   'Aapke is device par Hindi, Kannada, Marathi, English ke local voices uplabdh hain ya nahi.': ['Whether this device has local Hindi, Kannada, Marathi and English voices.', 'ಈ ಸಾಧನದಲ್ಲಿ ಹಿಂದಿ, ಕನ್ನಡ, ಮರಾಠಿ, ಇಂಗ್ಲಿಷ್ ಧ್ವನಿಗಳು ಇವೆಯೇ ಎಂಬುದು.', 'या डिव्हाइसवर हिंदी, कन्नड, मराठी, इंग्रजी आवाज आहेत की नाही.'],
   'Abhi tak koi commitment nahi hai.': ['No commitments yet.', 'ಇನ್ನೂ ಯಾವುದೇ ಆರ್ಡರ್ ಇಲ್ಲ.', 'अजून कोणतीही ऑर्डर नाही.'],
   'Abhi tak koi jawab nahi': ['No reply yet', 'ಇನ್ನೂ ಉತ್ತರ ಬಂದಿಲ್ಲ', 'अजून उत्तर नाही'],
-  'Abhi tak koi order record nahi hai. Boliye: "Naya order banao".': ['No orders recorded yet. Say: "Naya order banao".', 'ಇನ್ನೂ ಯಾವುದೇ ಆರ್ಡರ್ ದಾಖಲಾಗಿಲ್ಲ. ಹೇಳಿ: "Naya order banao".', 'अजून कोणतीही ऑर्डर नोंदलेली नाही. बोला: "Naya order banao".'],
+  'Abhi tak koi order record nahi hai. Boliye: "Naya order banao".': ['No orders recorded yet. Say: "new order".', 'ಇನ್ನೂ ಯಾವುದೇ ಆರ್ಡರ್ ದಾಖಲಾಗಿಲ್ಲ. ಹೇಳಿ: "Naya order banao".', 'अजून कोणतीही ऑर्डर नोंदलेली नाही. बोला: "Naya order banao".'],
   'Actions': ['Actions', 'ಕ್ರಿಯೆಗಳು', 'कृती'],
   'Active Speech Provider:': ['Active speech provider:', 'ಸಕ್ರಿಯ ಧ್ವನಿ ಸೇವೆ:', 'सक्रिय आवाज सेवा:'],
   'Active pending orders': ['Active pending orders', 'ಬಾಕಿ ಇರುವ ಆರ್ಡರ್‌ಗಳು', 'प्रलंबित ऑर्डर'],
@@ -200,7 +202,7 @@ export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
   'Kewal real data records se ganana kiya gaya hisaab.': ['Totals computed only from real records.', 'ನಿಜವಾದ ದಾಖಲೆಗಳಿಂದ ಮಾತ್ರ ಲೆಕ್ಕ.', 'फक्त खऱ्या नोंदींवरून केलेला हिशोब.'],
   'Koi action pending nahi hai.': ['Nothing is pending.', 'ಯಾವುದೂ ಬಾಕಿ ಇಲ್ಲ.', 'काहीही प्रलंबित नाही.'],
   'Koi active dispute nahi hai. Sabhi commitments par dono paksh sehmat hain.': ['No open disputes. Both sides agree on every order.', 'ಯಾವುದೇ ವಿವಾದ ಇಲ್ಲ. ಎಲ್ಲಾ ಆರ್ಡರ್‌ಗಳಿಗೆ ಎರಡೂ ಕಡೆ ಒಪ್ಪಿಗೆ ಇದೆ.', 'कोणताही वाद नाही. सर्व ऑर्डरवर दोन्ही बाजू सहमत आहेत.'],
-  'Koi specification card abhi exist nahi karta. Boliye: "Kurte ka collar round, sleeve full, colour blue"': ['No spec cards yet. Say: "Kurte ka collar round, sleeve full, colour blue"', 'ಇನ್ನೂ ಯಾವುದೇ ವಿವರ ಕಾರ್ಡ್ ಇಲ್ಲ. ಹೇಳಿ: "Kurte ka collar round, sleeve full, colour blue"', 'अजून तपशील कार्ड नाही. बोला: "Kurte ka collar round, sleeve full, colour blue"'],
+  'Koi specification card abhi exist nahi karta. Boliye: "Kurte ka collar round, sleeve full, colour blue"': ['No spec cards yet. Say: "kurta: round collar, full sleeve, blue"', 'ಇನ್ನೂ ಯಾವುದೇ ವಿವರ ಕಾರ್ಡ್ ಇಲ್ಲ. ಹೇಳಿ: "Kurte ka collar round, sleeve full, colour blue"', 'अजून तपशील कार्ड नाही. बोला: "Kurte ka collar round, sleeve full, colour blue"'],
   'Kul Rakam (Total)': ['Total', 'ಒಟ್ಟು ಮೊತ್ತ', 'एकूण रक्कम'],
   'Kya Kya Hua (Timeline - Naya Sabse Upar)': ['What happened (newest first)', 'ಏನೇನಾಯಿತು (ಹೊಸದು ಮೇಲೆ)', 'काय काय झाले (नवीन वर)'],
   'LLM Provider Status:': ['AI provider status:', 'AI ಸೇವೆ ಸ್ಥಿತಿ:', 'AI सेवा स्थिती:'],
@@ -258,7 +260,7 @@ export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
   'ServiceDNA (Past Repairs & Maintenance History)': ['ServiceDNA (past repairs and maintenance)', 'ServiceDNA (ಹಿಂದಿನ ರಿಪೇರಿ ಮತ್ತು ನಿರ್ವಹಣೆ)', 'ServiceDNA (मागील दुरुस्ती आणि देखभाल)'],
   'ServiceDNA Kholo →': ['Open ServiceDNA →', 'ServiceDNA ತೆರೆಯಿರಿ →', 'ServiceDNA उघडा →'],
   'Settings & AI Brain Configuration': ['Settings and AI brain', 'ಸೆಟ್ಟಿಂಗ್ಸ್ ಮತ್ತು AI ಮೆದುಳು', 'सेटिंग्ज आणि AI ब्रेन'],
-  'Sharma ji ka 5000 ka order test karein (secrets never exposed).': ['Try "Sharma ji ka 5000 ka order" (keys never leave the server).', '"Sharma ji ka 5000 ka order" ಪ್ರಯತ್ನಿಸಿ (ಕೀಗಳು ಸರ್ವರ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ).', '"Sharma ji ka 5000 ka order" वापरून पहा (की सर्व्हरवरच राहतात).'],
+  'Sharma ji ka 5000 ka order test karein (secrets never exposed).': ['Try "an order for Sharma ji, 5000" (keys never leave the server).', '"Sharma ji ka 5000 ka order" ಪ್ರಯತ್ನಿಸಿ (ಕೀಗಳು ಸರ್ವರ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ).', '"Sharma ji ka 5000 ka order" वापरून पहा (की सर्व्हरवरच राहतात).'],
   'Shortcuts:': ['Shortcuts:', 'ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು:', 'शॉर्टकट:'],
   'Side-by-Side Account:': ['Side by side:', 'ಅಕ್ಕಪಕ್ಕ:', 'शेजारी शेजारी:'],
   'Spec Bhejo (Share Link)': ['Send spec (share link)', 'ವಿವರ ಕಳುಹಿಸಿ (ಲಿಂಕ್)', 'तपशील पाठवा (लिंक)'],

@@ -1,0 +1,93 @@
+// scripts/test-language-purity.ts — ONE app language: in English mode no screen shows Hindi; in Hindi mode no screen
+// shows English outside brand names, people's names, numbers and the allow-list. Crawls home, every screen reachable
+// from a nav-* control, an order's detail page, /command, /checklist and /voice-test. Own server (port 4478, temp DB),
+// Gemini-only (default), no key. Usage: npx tsx scripts/test-language-purity.ts [--mode en|hi|both] [--list]
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, type Page } from 'playwright';
+import { DO_NOT_TRANSLATE } from '../shared/brandNames.js';
+
+const PORT = 4478;
+const BASE = `http://localhost:${PORT}`;
+const root = path.resolve('.');
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MODE = process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'en';
+const LIST = process.argv.includes('--list');
+
+// Romanised Hindi words that must not appear in English mode (whole words, any case)
+const HINDI_WORDS = ['haan', 'nahi', 'nahin', 'kholo', 'kholiye', 'kijiye', 'karein', 'karo', 'kariye', 'hai', 'hain', 'aap', 'aapka', 'abhi', 'taiyaar', 'rupaye', 'rupay', 'boliye', 'bolo', 'kripya', 'sahi', 'theek', 'samajh', 'kaun', 'kya', 'mein', 'ka', 'ki', 'ke', 'ko', 'se', 'par', 'aur', 'wala', 'wali', 'raha', 'rahi', 'rahe', 'dikhao', 'dikhaiye', 'batao', 'baaki', 'jama', 'diye', 'liye', 'sun', 'suno', 'chahiye', 'yahan', 'wahan', 'kuch', 'koi', 'pehle', 'baad', 'din', 'aaj', 'kal', 'hoga', 'hogi', 'gaya', 'gayi', 'chalu', 'band', 'madad', 'wapas', 'naya', 'nayi', 'pura', 'poora', 'bhejo', 'bhejiye', 'likho', 'karoon', 'dobara', 'koshish', 'jod', 'pakka', 'galat', 'natija', 'chhupao', 'baatcheet ki'];
+// Allowed everywhere: brand / feature names, honorific with a name, the language picker's own names
+const ALLOW = [...DO_NOT_TRANSLATE, 'ji', 'हिन्दी', 'हिंदी', 'हिं', 'मराठी', 'मरा', 'ಕನ್ನಡ', 'ಕನ್ನ', 'தமிழ்', 'தமி', 'Hindi', 'Kannada', 'Marathi', 'Tamil', 'English', 'Hinglish', 'Kiski Jeb', 'Hisaab', 'Galla', 'Milan', 'Pakki', 'Baat', 'Bolo Aur Becho', 'Apni Bhasha'];
+
+interface Hit { route: string; text: string }
+
+async function collect(page: Page): Promise<string> {
+  // the language picker lists every language in its own script: not screen text
+  return page.evaluate(`(() => { const hid = [...document.querySelectorAll('select, [data-lang-native]')]; const prev = hid.map((e) => e.style.display); hid.forEach((e) => { e.style.display = 'none'; }); const t = document.body.innerText; hid.forEach((e, i) => { e.style.display = prev[i]; }); return t; })()`) as Promise<string>;
+}
+
+function offenders(text: string, names: string[], mode: string): string[] {
+  let t = ` ${text} `;
+  for (const a of [...ALLOW, ...names].sort((x, y) => y.length - x.length)) if (a) t = t.split(a).join(' ');
+  const out: string[] = [];
+  for (const line of t.split(/\n+/)) {
+    const l = line.trim(); if (!l) continue;
+    if (mode === 'en') {
+      if (/[ऀ-ॿ]/.test(l)) { out.push(l.slice(0, 90)); continue; }
+      const w = l.toLowerCase().match(/[a-z]+/g) || [];
+      if (w.some((x) => HINDI_WORDS.includes(x))) out.push(l.slice(0, 90));
+    } else {
+      // Hindi mode: a line of English words (3+ Latin letters, not a number/unit/brand) is a leak
+      const latin = (l.match(/[A-Za-z]{3,}/g) || []).filter((x) => !/^(AM|PM|OK|ID|UPI|PDF|SMS|URL|DB|QR|AI|API|Live|Gemini|Aoede|Ctrl|Space|Caps|Lock|Esc|Enter|Tab)$/i.test(x));
+      if (latin.length >= 2) out.push(l.slice(0, 90));
+    }
+  }
+  return out;
+}
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zubaan-purity-'));
+  const env: Record<string, string | undefined> = { ...process.env, PORT: String(PORT), ZUBAAN_DATA_DIR: dir, AUDIO_DIR: path.join(dir, 'audio'), PUBLIC_BASE_URL: '', GEMINI_API_KEY: '', GROQ_API_KEY: '', ZUBAAN_VOICE_MODE: 'gemini_only' };
+  const server = spawn(process.execPath, [path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'index.ts'], { cwd: path.join(root, 'server'), env, stdio: 'ignore' });
+  let failed = 0;
+  const b = await chromium.launch();
+  try {
+    for (let i = 0; i < 60; i++) { try { await fetch(`${BASE}/api/config`); break; } catch { await sleep(500); } }
+    const rows: any[] = await (await fetch(`${BASE}/api/commitments`)).json();
+    const names = [...new Set(rows.map((r) => String(r.customer_name || '')).filter(Boolean))];
+    for (const mode of MODE === 'both' ? ['en', 'hi'] : [MODE]) {
+      await fetch(`${BASE}/api/config`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app_language: mode === 'en' ? 'en-IN' : 'hi-IN' }) });
+      const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await ctx.newPage();
+      await page.addInitScript('window.__zubaanNoPrewarm = true;');
+      const hits: Hit[] = [];
+      const visit = async (route: string) => { for (const t of offenders(await collect(page), names, mode)) hits.push({ route, text: t }); };
+      await page.goto(BASE, { waitUntil: 'networkidle' }); await sleep(800);
+      await visit('/');
+      const navs: string[] = await page.evaluate(`[...new Set([...document.querySelectorAll('[data-voice^="nav-"]')].map((e) => e.getAttribute('data-voice')))]`) as string[];
+      for (const id of navs) {
+        await page.goto(BASE, { waitUntil: 'networkidle' }); await sleep(300);
+        const el = page.locator(`[data-voice="${id}"]`).first();
+        if (!(await el.isVisible().catch(() => false))) continue;
+        await el.click().catch(() => {}); await sleep(700);
+        await visit(id.replace(/^nav-/, ''));
+      }
+      // an order's detail page
+      await page.goto(BASE, { waitUntil: 'networkidle' });
+      const pl = page.locator('[data-voice="nav-promise-ledger"]').first();
+      if (await pl.isVisible().catch(() => false)) { await pl.click(); await sleep(700); const row = page.locator('[data-voice="pl-row"]').first(); if (await row.isVisible().catch(() => false)) { await row.click(); await sleep(800); await visit('commitment-detail'); } }
+      for (const r of ['/command', '/checklist', '/voice-test']) { await page.goto(BASE + r, { waitUntil: 'networkidle' }); await sleep(800); await visit(r); }
+      await ctx.close();
+      const byRoute = new Map<string, string[]>();
+      for (const h of hits) byRoute.set(h.route, [...new Set([...(byRoute.get(h.route) || []), h.text])]);
+      console.log(`\n[${mode.toUpperCase()} mode] ${navs.length} nav controls crawled; ${hits.length} offending lines on ${byRoute.size} screens`);
+      for (const [r, ts] of byRoute) { console.log(`  ✗ ${r}: ${ts.length}`); if (LIST) for (const t of ts) console.log(`      ${t}`); }
+      if (hits.length) failed++;
+      else console.log(`  ✓ ${mode === 'en' ? 'no Hindi on any screen' : 'no English outside brand names on any screen'}`);
+    }
+  } finally { await b.close(); server.kill(); }
+  console.log(failed ? `\n${failed} language-purity mode(s) failed` : '\nLanguage purity passed');
+  process.exit(failed ? 1 : 0);
+})();

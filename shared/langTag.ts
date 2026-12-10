@@ -65,3 +65,9 @@ export function languageLeadIn(spoken: string, reply: string, known: string[] = 
   const head = words.slice(0, 6).join(' ');
   return detectLineLang(head, reply) === 'en' ? 'wrong' : 'ok';
 }
+
+/** Gemini-only: ONE tag for the one app language, in its own script ("EN", "हिं", "ಕನ್ನ", "मरा", "தமி"). */
+export function appLangTag(code: string): string {
+  const c = String(code || 'en').slice(0, 2).toLowerCase();
+  return ({ en: 'EN', hi: 'हिं', kn: 'ಕನ್ನ', mr: 'मरा', ta: 'தமி' } as Record<string, string>)[c] || c.toUpperCase();
+}

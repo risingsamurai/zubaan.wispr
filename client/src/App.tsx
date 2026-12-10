@@ -36,7 +36,7 @@ import { CommandMode, commandController, emitCommandEvent } from '../modules/Com
 import { recordLatency } from '../voice/latencyStats.js';
 import { parseContactVoice, contactReadback, isExactConfirmPhrase, classifyReplyOffline, type ContactVoice } from '@zubaan/shared';
 import { decideLiveOwnerReply, COMMAND_FEATURES, type LiveOwnerDecision } from '@zubaan/shared';
-import { COMMAND_OPEN, commandText, isCommandClientTool, liveCmdLang, parseLanguageSwitch, langSwitchLine, appLangSwitchLine, type CommandToolResult, type LangSwitch, detectLineLang, formatLangTag, HOME_FEATURES } from '@zubaan/shared';
+import { COMMAND_OPEN, commandText, isCommandClientTool, liveCmdLang, parseLanguageSwitch, langSwitchLine, appLangSwitchLine, type CommandToolResult, type LangSwitch, detectLineLang, formatLangTag, appLangTag, sayExample, HOME_FEATURES } from '@zubaan/shared';
 import type { CommandModeHooks } from '../voice/liveVoice.js';
 import { Galla, gallaController } from '../modules/Galla.js';
 import { BaatPakki, dealController, DEAL_TRACE_EVENT } from '../modules/BaatPakki.js';
@@ -111,9 +111,10 @@ export const App: React.FC = () => {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
       if (saved && (APP_LANGUAGES as readonly string[]).includes(saved)) return saved as Language;
     } catch { /* private mode */ }
-    return 'hi-IN';
+    return 'en-IN'; // ONE app language, English by default (the server's saved choice is applied when /api/config arrives)
   });
   const languageRef = useRef<Language>(language);
+  const handleLanguageChangeRef = useRef<(l: Language, o?: { fromVoice?: boolean; fromServer?: boolean }) => void>(() => {});
   // Anuvaad: while active, finished utterances go to the translator, not the command pipeline.
   const anuvaadActiveRef = useRef(false);
   const anuvaadLangRef = useRef<string | null>(null);
@@ -232,6 +233,14 @@ export const App: React.FC = () => {
       setServerConfig(c);
       setActiveProvider(c.speech_provider || 'browser');
       setVoiceMode(c.voice_mode === 'hybrid' ? 'hybrid' : 'gemini_only');
+      // the app language: gemini_only → the owner's saved choice on the server (default English); hybrid (emergency
+      // switch) keeps the older browser-only choice, Hindi when never chosen
+      {
+        let saved: string | null = null; try { saved = localStorage.getItem(LANG_STORAGE_KEY); } catch { /* private mode */ }
+        const want = c.voice_mode === 'hybrid' ? (saved || 'hi-IN') : (c.app_language || 'en-IN');
+        if ((APP_LANGUAGES as readonly string[]).includes(want) && want !== languageRef.current) handleLanguageChangeRef.current(want as Language, { fromServer: true });
+        if (c.voice_mode !== 'hybrid') { const code = String(want).slice(0, 2); const one = { input: code, reply: code, screen: code }; cmdLangsRef.current = one; setCmdLangs(one); }
+      }
       if (c.live_voice) setLiveVoiceName(String(c.live_voice));
       if (c.public_base_url) setPublicBaseUrl(c.public_base_url);
       if (c.brain_mode) setBrainMode(c.brain_mode);
@@ -402,7 +411,13 @@ export const App: React.FC = () => {
   // ── Language change handler ──
   // One switch for everything: screen text, recognizer (STT), voice (TTS), Gemini's ui_language
   // (sent from this state) and the saved choice.
-  const handleLanguageChange = useCallback((newLang: Language) => {
+  const handleLanguageChange = useCallback((newLang: Language, opts: { fromVoice?: boolean; fromServer?: boolean } = {}) => {
+    // Gemini-only: the dropdown changes screen AND her voice together (the same session, resumed in the new language)
+    if (geminiOnlyRef.current && !opts.fromVoice && !opts.fromServer) {
+      const code = String(newLang).slice(0, 2);
+      if (cmdLangsRef.current.reply !== code) { applyCommandLanguageRef.current({ reply: code }); return; }
+    }
+    if (!opts.fromServer) fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app_language: newLang }) }).catch(() => {});
     languageRef.current = newLang;
     setUiLang(newLang);
     setLanguage(newLang);
@@ -410,6 +425,7 @@ export const App: React.FC = () => {
     speakerRef.current?.setLang(newLang);
     recognizerRef.current?.setLanguage(newLang);
   }, []);
+  handleLanguageChangeRef.current = handleLanguageChange;
 
   useEffect(() => {
     const onAnuvaad = (e: Event) => {
@@ -1128,7 +1144,7 @@ export const App: React.FC = () => {
     cmdLangsRef.current = next;
     setCmdLangs(next);
     emitCommandEvent({ type: 'languages', ...next });
-    if (next.screen !== prev.screen && ['hi', 'en', 'kn', 'mr'].includes(next.screen)) handleLanguageChange(`${next.screen}-IN` as Language);
+    if (next.screen !== prev.screen && ['hi', 'en', 'kn', 'mr'].includes(next.screen)) handleLanguageChange(`${next.screen}-IN` as Language, { fromVoice: true });
     if (next.input !== prev.input || next.reply !== prev.reply) {
       // The Live setup (and its languages) is locked per token: reconnect once Gemini has finished its line,
       // resuming the session so the conversation carries over.
@@ -2320,7 +2336,7 @@ export const App: React.FC = () => {
         fallbackReason={lastFallbackReason}
         onOpenSettings={() => navigateTo('settings')}
         onOpenCommand={openCommand}
-        commandLangTag={commandOpen ? formatLangTag(cmdLangs) : undefined}
+        commandLangTag={commandOpen ? (voiceMode === 'gemini_only' ? appLangTag(language) : formatLangTag(cmdLangs)) : undefined}
         onCommandLanguage={commandOpen ? (code: string) => { applyCommandLanguageRef.current({ input: code, reply: code, screen: code } as LangSwitch); } : undefined}
       />
 
@@ -2415,7 +2431,7 @@ export const App: React.FC = () => {
                       <p className="text-sm text-[var(--z-muted,#94A3B8)]">{String(language).startsWith('en') ? f.line.en : f.line.hi}</p>
                       {statVal != null && <p className="text-sm"><span className="z-num text-2xl text-[var(--z-text,#F1F5F9)]">{statVal}</span> <span className="text-xs text-[var(--z-muted,#94A3B8)]">{statLabel}</span></p>}
                       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                        <span className="truncate font-mono text-xs text-[var(--z-muted,#94A3B8)]" title="Say">🎙 “{f.say}”</span>
+                        <span className="truncate font-mono text-xs text-[var(--z-muted,#94A3B8)]" title="Say">🎙 “{sayExample(f.say, language)}”</span>
                         <button type="button" data-voice={`home-feature-${f.id}`} disabled={!ready || !f.screen}
                           onClick={() => { if (f.screen && f.screen !== 'home') navigateTo(f.screen as any); }}
                           className="z-btn z-btn-secondary z-btn-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">{ready ? (f.screen && f.screen !== 'home' ? tx("Open") : tx("Here")) : tx("Not ready yet")}</button>
@@ -2729,7 +2745,7 @@ export const App: React.FC = () => {
               onConfirm={handleConfirm}
               micMuted={micMuted}
               engine={earMode}
-              langTag={commandOpen ? formatLangTag(cmdLangs) : undefined}
+              langTag={voiceMode === 'gemini_only' ? appLangTag(language) : commandOpen ? formatLangTag(cmdLangs) : undefined}
               engineLabel={voiceMode === 'gemini_only'
                 ? (earMode === 'reconnecting' ? commandText(language, 'reconnecting', { n: (earDetail.match(/try (\d+)/) || [])[1] || 1 }) : earMode === 'connecting' ? (earDetail === 'switching' ? 'switching…' : 'connecting…') : `Gemini · ${liveVoiceName}`)
                 : commandOpen ? (earMode === 'browser' ? 'OFFLINE · browser voice' : earMode === 'connecting' ? (earDetail === 'switching' ? 'switching…' : 'connecting…') : undefined) : undefined}

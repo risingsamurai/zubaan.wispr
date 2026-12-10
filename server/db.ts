@@ -11,6 +11,7 @@ import { migration006 } from './migrations/006-phone-calls.js';
 import { migration007 } from './migrations/007-galla.js';
 import { migration008 } from './migrations/008-baat-pakki.js';
 import { migration009 } from './migrations/009-panch.js';
+import { migration010 } from './migrations/010-owner-settings.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,4 +51,13 @@ export function initDb() {
   migration007(db);
   migration008(db);
   migration009(db);
+  migration010(db);
+}
+
+/** One owner setting (owner_settings); null when never set. */
+export function getOwnerSetting(key: string, ownerId = 1): string | null {
+  try { const r = db.prepare('SELECT value FROM owner_settings WHERE owner_id = ? AND key = ?').get(ownerId, key) as any; return r ? String(r.value) : null; } catch { return null; }
+}
+export function setOwnerSetting(key: string, value: string, ownerId = 1): void {
+  db.prepare('INSERT INTO owner_settings (owner_id, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(owner_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').run(ownerId, key, value, new Date().toISOString());
 }

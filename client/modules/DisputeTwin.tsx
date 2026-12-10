@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDataChanged } from '../voice/dataChanged.js';
 import { linkUi } from '@zubaan/shared';
+import { sayExample, getUiLang } from '@zubaan/shared';
 import { tx } from '@zubaan/shared';
 
 function versionRows(json: string | null | undefined): Array<[string, string]> {
@@ -50,9 +51,9 @@ export const DisputeTwin: React.FC<{ language?: string; onOpenOrder?: (id: numbe
 
       <div className="bg-[#16213e] border border-[#0f3460] p-3 rounded-xl flex items-center justify-between text-xs text-gray-300">
         <span className="font-semibold text-[#e94560]">{tx("Bolo (Voice commands):")}</span>
-        <span>"Gupta ji ka dispute dikhao"</span>
-        <span>"resolution propose karo"</span>
-        <span>"dispute band karo"</span>
+        <span>"{sayExample("Gupta ji ka dispute dikhao", getUiLang())}"</span>
+        <span>"{sayExample("resolution propose karo", getUiLang())}"</span>
+        <span>"{sayExample("dispute band karo", getUiLang())}"</span>
       </div>
 
       {disputes.length === 0 ? (

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDataChanged } from '../voice/dataChanged.js';
 import { linkUi } from '@zubaan/shared';
+import { sayExample, getUiLang } from '@zubaan/shared';
 import { tx } from '@zubaan/shared';
 
 export const ChainMind: React.FC<{ language?: string; onOpenOrder?: (id: number) => void }> = ({ language, onOpenOrder }) => {
@@ -68,9 +69,9 @@ export const ChainMind: React.FC<{ language?: string; onOpenOrder?: (id: number)
       {/* Voice command hints */}
       <div className="bg-[#16213e] border border-[#0f3460] p-3 rounded-xl flex items-center justify-between text-xs text-gray-300">
         <span className="font-semibold text-[#e94560]">{tx("Bolo (Voice commands):")}</span>
-        <span>"brake pad nahi aaya"</span>
-        <span>"Rahul ki bike ke liye brake pad chahiye"</span>
-        <span>"brake pad Friday tak aayega"</span>
+        <span>"{sayExample("brake pad nahi aaya", getUiLang())}"</span>
+        <span>"{sayExample("Rahul ki bike ke liye brake pad chahiye", getUiLang())}"</span>
+        <span>"{sayExample("brake pad Friday tak aayega", getUiLang())}"</span>
       </div>
 
       {/* Delayed Impact Alert */}

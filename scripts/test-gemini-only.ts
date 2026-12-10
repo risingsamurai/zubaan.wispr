@@ -127,6 +127,10 @@ async function main() {
     const engineText = async () => (await page.locator('[data-testid="pill-engine-text"]').textContent().catch(() => '') || '').trim();
 
     await page.goto(BASE);
+    const cfg0 = await getJson('/api/config');
+    check('one app language, English by default (saved per owner on the server)', cfg0.app_language === 'en-IN', String(cfg0.app_language));
+    // this suite checks the Hindi lines: the owner's saved app language is Hindi
+    await fetch(`${BASE}/api/config`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app_language: 'hi-IN' }) });
     await page.evaluate(() => localStorage.setItem('zubaan.lang', 'hi-IN'));
     await page.reload();
     await page.waitForFunction(() => (window as any).__zubaanVoiceMode === 'gemini_only', null, { timeout: 15000 });

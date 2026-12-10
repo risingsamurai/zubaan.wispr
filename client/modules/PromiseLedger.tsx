@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { tx } from '@zubaan/shared';
+import { sayExample, getUiLang } from '@zubaan/shared';
 
 interface PromiseLedgerProps {
   onSelectCommitment?: (id: number) => void;
@@ -101,9 +102,9 @@ export const PromiseLedger: React.FC<PromiseLedgerProps> = ({
       {/* Voice command hints bar */}
       <div className="bg-[#141414] border border-[#262626] p-4 rounded-xl flex flex-wrap items-center justify-between text-xs text-gray-400 gap-2 shadow">
         <span className="font-semibold text-white">{tx("Bolo (Voice commands):")}</span>
-        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"Amit ji ka order kholo"</span>
-        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"pehla order kholo"</span>
-        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"Sharma ji 2000 ka, 1000 advance"</span>
+        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"{sayExample("Amit ji ka order kholo", getUiLang())}"</span>
+        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"{sayExample("pehla order kholo", getUiLang())}"</span>
+        <span className="bg-[#1c1c1c] px-2 py-1 rounded text-gray-300">"{sayExample("Sharma ji 2000 ka, 1000 advance", getUiLang())}"</span>
       </div>
 
       <div className="bg-[#141414] border border-[#262626] rounded-xl overflow-hidden shadow-xl">

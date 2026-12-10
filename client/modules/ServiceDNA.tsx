@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { linkUi } from '@zubaan/shared';
+import { sayExample, getUiLang } from '@zubaan/shared';
 import { useDataChanged } from '../voice/dataChanged.js';
 import { tx } from '@zubaan/shared';
 
@@ -40,9 +41,9 @@ export const ServiceDNA: React.FC<{ language?: string; onOpenOrder?: (id: number
 
       <div className="bg-[#16213e] border border-[#0f3460] p-3 rounded-xl flex items-center justify-between text-xs text-gray-300">
         <span className="font-semibold text-[#e94560]">{tx("Bolo (Voice commands):")}</span>
-        <span>"Rahul ki bike ki history"</span>
-        <span>"last kab aayi thi"</span>
-        <span>"service record jodo: chain badli, 1800"</span>
+        <span>"{sayExample("Rahul ki bike ki history", getUiLang())}"</span>
+        <span>"{sayExample("last kab aayi thi", getUiLang())}"</span>
+        <span>"{sayExample("service record jodo: chain badli, 1800", getUiLang())}"</span>
       </div>
 
       <div className="flex gap-2">

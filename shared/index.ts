@@ -69,3 +69,4 @@ export * from './contactVoice.js';
 export * from './brandNames.js';
 export * from './langTag.js';
 export { HOME_FEATURES, type HomeFeature } from './homeFeatures.js';
+export * from './sayExamples.js';
