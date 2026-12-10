@@ -410,7 +410,7 @@ export const Settings: React.FC<{ language?: string }> = ({ language: uiLang = '
           {showClearConfirm && (
             <div className="p-4 bg-red-950/40 border border-red-800/80 rounded-lg space-y-3">
               <div className="text-red-200 font-medium text-xs">
-                {tx("⚠️ Pushti karein: Kya aap sach mein data hatana chahte hain?")}
+                {tx("Pushti karein: Kya aap sach mein data hatana chahte hain?")}
               </div>
               <p className="text-gray-300 text-xs">
                 {tx("Pehle poore database ka ek backup copy banaya jayega (")}<code className="text-white">data/zubaan.db.backup-*</code>{tx("). Iske baad")}{' '}{demoPreview?.total ?? 0} records (orders, events, recordings, disputes, dependencies, specs, service entries) hataye jayenge.
@@ -492,7 +492,7 @@ export const Settings: React.FC<{ language?: string }> = ({ language: uiLang = '
                       {v?.hasVoice ? (
                         <span className="text-emerald-400">✓ {v.voiceName || 'Local voice uplabdh'}</span>
                       ) : (
-                        <span className="text-amber-400">{tx("⚠ Is device par awaaz nahi hai")}</span>
+                        <span className="text-amber-400">{tx("Is device par awaaz nahi hai")}</span>
                       )}
                     </div>
                   </div>

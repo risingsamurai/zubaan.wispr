@@ -167,7 +167,7 @@ export const Anuvaad: React.FC<{ language?: string }> = ({ language }) => {
 
       {noVoice && (
         <div className="rounded border border-amber-600/50 bg-amber-950/30 px-3 py-2 text-xs text-amber-300" data-testid="av-no-voice">
-          {tx('⚠ Is bhasha ki awaaz is device par nahi hai; anuvaad sirf screen par dikhega.')} ({noVoice})
+          {tx('Is bhasha ki awaaz is device par nahi hai; anuvaad sirf screen par dikhega.')} ({noVoice})
         </div>
       )}
 
@@ -190,7 +190,7 @@ export const Anuvaad: React.FC<{ language?: string }> = ({ language }) => {
                     t.check.ok ? (
                       <p className="text-xs text-emerald-400 mt-1" data-testid="av-check-ok">{tx('✓ Rakam anuvaad mein hai')}: {t.check.numbers.join(', ')}</p>
                     ) : (
-                      <p className="text-xs text-amber-300 mt-1" data-testid="av-check-warn">{tx('⚠ Yeh rakam anuvaad mein nahi mili:')} {t.check.missingNumbers.join(', ')}</p>
+                      <p className="text-xs text-amber-300 mt-1" data-testid="av-check-warn">{tx('Yeh rakam anuvaad mein nahi mili:')} {t.check.missingNumbers.join(', ')}</p>
                     )
                   )}
                   {t.check && t.check.dates.length > 0 && (

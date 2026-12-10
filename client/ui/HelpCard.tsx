@@ -2,6 +2,7 @@
 // Open the first time a screen is seen, then a small "?" chip. Toggled by tap or by
 // saying "help" / "madad" / "yeh kya hai" (App dispatches HELP_TOGGLE_EVENT and speaks it).
 import React, { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import { helpContent, helpLabel, type HelpScreen } from '@zubaan/shared';
 
 export const HELP_TOGGLE_EVENT = 'zubaan:help-toggle';
@@ -84,7 +85,7 @@ export const HelpCard: React.FC<{ screen: HelpScreen; language?: string; classNa
           </div>
         </div>
       </div>
-      {c.link && <p className="mt-1.5 text-xs text-zinc-400">↔ {c.link}</p>}
+      {c.link && <p className="mt-1.5 flex items-center gap-1 text-xs text-zinc-400"><Icon name="link" size={12} />{c.link}</p>}
     </section>
   );
 };

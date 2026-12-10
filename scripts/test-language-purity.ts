@@ -30,7 +30,7 @@ async function collect(page: Page): Promise<string> {
 
 function offenders(text: string, names: string[], mode: string): string[] {
   let t = ` ${text} `;
-  for (const a of [...ALLOW, ...names].sort((x, y) => y.length - x.length)) if (a) t = t.split(a).join(' ');
+  for (const a of [...ALLOW, ...names].sort((x, y) => y.length - x.length)) if (a) t = t.replace(new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' '); // labels may be shown UPPERCASE
   const out: string[] = [];
   for (const line of t.split(/\n+/)) {
     const l = line.trim(); if (!l) continue;

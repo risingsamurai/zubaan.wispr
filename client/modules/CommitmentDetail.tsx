@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { Icon } from '../ui/Icon';
 import { tx } from '@zubaan/shared';
 
 interface CommitmentDetailProps {
@@ -250,7 +251,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${statusBadge.color}`}>
-              <span>{statusBadge.icon}</span>
+              <Icon name={statusBadge.icon} size={14} />
               <span>{statusBadge.label}</span>
             </span>
           </div>
@@ -305,8 +306,8 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                   {commitment.status === 'acknowledged'
                     ? '✓ Customer ne maana'
                     : commitment.status === 'disputed'
-                    ? '⚠️ Customer ne mana kiya'
-                    : '⏳ Customer ne abhi jawab nahi diya'}
+                    ? 'Customer ne mana kiya'
+                    : 'Customer ne abhi jawab nahi diya'}
                 </span>
                 <span className={`text-xs font-mono px-2 py-0.5 rounded ${linkSent ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-zinc-800 text-zinc-400 border border-zinc-700'}`}>
                   {linkSent ? '✓ Bheja gaya' : 'Abhi bheja nahi'}
@@ -339,7 +340,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                 data-voice="pl-copy-link"
                 className="px-3.5 py-1.5 bg-[#2a2a2a] hover:bg-[#333333] text-white text-xs font-mono rounded flex items-center gap-1.5 transition"
               >
-                📋 {linkCopied ? 'Link Copy Ho Gaya!' : 'Link Copy Karo'}
+                {linkCopied ? 'Link Copy Ho Gaya!' : 'Link Copy Karo'}
               </button>
 
               <button
@@ -347,7 +348,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                 data-voice="pl-whatsapp"
                 className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium rounded flex items-center gap-1.5 transition"
               >
-                {tx("💬 WhatsApp Kholo (Send to")}{' '}{commitment.customer_name})
+                {tx("WhatsApp Kholo (Send to")}{' '}{commitment.customer_name})
               </button>
 
               <button
@@ -356,7 +357,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                 data-voice="pl-regenerate-link"
                 className="px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-zinc-300 text-xs font-mono rounded flex items-center gap-1.5 transition border border-[#333333]"
               >
-                🔗 {regenerateSuccess ? '✓ Naya link ban gaya!' : regeneratingLink ? 'Link ban raha hai...' : 'Naya link banayein'}
+                {regenerateSuccess ? '✓ Naya link ban gaya!' : regeneratingLink ? 'Link ban raha hai...' : 'Naya link banayein'}
               </button>
 
               {copyBlocked && (
@@ -470,7 +471,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
               </span>
               {commitment.connected_dependencies.some((d: any) => d.status === 'delayed') ? (
                 <span className="text-rose-400 font-medium ml-1.5">
-                  (⚠️ {commitment.connected_dependencies.filter((d: any) => d.status === 'delayed').length} part delayed)
+                  ({commitment.connected_dependencies.filter((d: any) => d.status === 'delayed').length} part delayed)
                 </span>
               ) : (
                 <span className="text-emerald-400 font-mono ml-1.5">{tx("(Schedule par)")}</span>
@@ -490,7 +491,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
         {commitment?.connected_dispute && commitment.connected_dispute.status === 'open' && (
           <div className="p-3 bg-red-950/30 border border-red-500/40 rounded-lg flex justify-between items-center text-xs">
             <div>
-              <span className="font-bold text-rose-400">{tx("⚠️ Active Dispute / Version Conflict:")}</span>
+              <span className="font-bold text-rose-400">{tx("Active Dispute / Version Conflict:")}</span>
               <span className="text-zinc-300 ml-1.5">{tx("Grahak ne sharton par aapti darj ki hai.")}</span>
             </div>
             <button
@@ -616,7 +617,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                           data-voice="pl-play-voice"
                           className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-medium flex items-center gap-1.5 shadow"
                         >
-                          {tx("▶ Grahak ki awaaz sunein")}
+                          {tx("Grahak ki awaaz sunein")}
                         </button>
                         {playingAudioId === ev.id && (
                           <span className="text-blue-400 font-mono text-xs animate-pulse">

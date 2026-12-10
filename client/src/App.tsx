@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { SessionState, Language, RouterResult, PartialDraftResult } from '@zubaan/shared';
 import {
@@ -2396,8 +2397,8 @@ export const App: React.FC = () => {
         )}
         {/* Main Home Screen */}
         {currentScreen === 'home' && commandOpen && (
-          <div className="flex h-full min-h-[12rem] items-center justify-center p-8 text-center text-lg text-white/60" data-testid="command-panel-empty">
-            {commandText(language, 'panelEmpty')}
+          <div className="flex h-full min-h-[12rem] items-center justify-center gap-2 p-8 text-center font-mono text-xs uppercase tracking-[0.12em] text-white/45" data-testid="command-panel-empty">
+            <Icon name="monitor" size={16} />{commandText(language, 'panelEmpty')}
           </div>
         )}
         {currentScreen === 'home' && !commandOpen && (
@@ -2425,13 +2426,13 @@ export const App: React.FC = () => {
                     <article key={f.id} data-testid="home-feature-card" data-feature={f.id} data-status={f.status}
                       className={`z-card flex flex-col gap-2 p-4 ${ready ? '' : 'grayscale border-dashed'}`}>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 text-base font-semibold text-[var(--z-text,#F1F5F9)]"><span aria-hidden="true" className="text-xl">{f.icon}</span>{f.name}</div>
+                        <div className="flex items-center gap-2 text-base font-semibold text-[var(--z-text,#F1F5F9)]"><span aria-hidden="true" className="text-[var(--z-accent,#2DD4BF)]"><Icon name={f.icon} size={18} /></span>{f.name}</div>
                         <span className={`z-tag ${ready ? 'z-tag-ok' : ''}`}>{ready ? tx("Working") : tx("In progress")}</span>
                       </div>
                       <p className="text-sm text-[var(--z-muted,#94A3B8)]">{String(language).startsWith('en') ? f.line.en : f.line.hi}</p>
                       {statVal != null && <p className="text-sm"><span className="z-num text-2xl text-[var(--z-text,#F1F5F9)]">{statVal}</span> <span className="text-xs text-[var(--z-muted,#94A3B8)]">{statLabel}</span></p>}
                       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                        <span className="truncate font-mono text-xs text-[var(--z-muted,#94A3B8)]" title="Say">🎙 “{sayExample(f.say, language)}”</span>
+                        <span className="truncate font-mono text-xs text-[var(--z-muted,#94A3B8)]" title="Say"><Icon name="mic" size={12} className="mr-1 inline" />“{sayExample(f.say, language)}”</span>
                         <button type="button" data-voice={`home-feature-${f.id}`} disabled={!ready || !f.screen}
                           onClick={() => { if (f.screen && f.screen !== 'home') navigateTo(f.screen as any); }}
                           className="z-btn z-btn-secondary z-btn-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">{ready ? (f.screen && f.screen !== 'home' ? tx("Open") : tx("Here")) : tx("Not ready yet")}</button>
@@ -2652,7 +2653,7 @@ export const App: React.FC = () => {
               data-voice="pl-copy-link"
               className="px-3 py-1.5 bg-[#262626] hover:bg-[#333] text-white text-xs font-mono rounded"
             >
-              {tx("📋 Link Copy Karo")}
+              {tx("Link Copy Karo")}
             </button>
 
             <a
@@ -2663,7 +2664,7 @@ export const App: React.FC = () => {
               className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium rounded flex items-center gap-1"
               data-voice="pl-whatsapp"
             >
-              {tx("💬 WhatsApp Kholo")}
+              {tx("WhatsApp Kholo")}
             </a>
           </div>
         </div>

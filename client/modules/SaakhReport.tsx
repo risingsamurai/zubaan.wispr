@@ -115,7 +115,7 @@ export const SaakhReportView: React.FC<{ r: SaakhReportData; lang: string; foote
 
       <section className="rounded-lg border border-[#262626] p-3 saakh-card" data-testid="saakh-chain" data-ok={String(r.chain.ok)}>
         <div className="text-xs text-zinc-400 saakh-muted">{T('m.chain')}</div>
-        <div className={`text-base font-semibold ${r.chain.ok ? 'text-emerald-300' : 'text-amber-300'}`}>{r.chain.ok ? '✓ ' : '⚠ '}{chainLine(r, lang)}</div>
+        <div className={`text-base font-semibold ${r.chain.ok ? 'text-emerald-300' : 'text-amber-300'}`}>{r.chain.ok ? '✓ ' : ''}{chainLine(r, lang)}</div>
         {breaks.length > 0 && (
           <ul className="mt-1 text-xs text-amber-200">{breaks.map((b) => <li key={`${b.commitment_id}-${b.version}`}>#{b.commitment_id} · v{b.version ?? '?'}</li>)}</ul>
         )}

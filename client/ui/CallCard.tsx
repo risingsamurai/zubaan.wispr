@@ -147,7 +147,7 @@ export const CallCard: React.FC<{ language: string }> = ({ language }) => {
     <div className="fixed bottom-24 left-4 z-40 w-[22rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-[#2F2F2F] bg-[#121212]/95 p-3 text-xs text-zinc-300 shadow-xl"
       data-testid="call-card" data-status={error && !call?.live ? 'error' : call?.status}>
       <div className="flex items-center justify-between">
-        <span className="text-sm text-white">📞 {callText(L, 'title')}{call ? ` · ${call.contact_name} ${call.phone_masked}` : ''}</span>
+        <span className="text-sm text-white">{callText(L, 'title')}{call ? ` · ${call.contact_name} ${call.phone_masked}` : ''}</span>
         <button type="button" data-voice="call-close" className="text-zinc-500 hover:text-zinc-200" onClick={() => { setHidden(true); setError(null); }} aria-label="close">✕</button>
       </div>
       {error && (
@@ -179,7 +179,7 @@ export const CallCard: React.FC<{ language: string }> = ({ language }) => {
               </ul>
             </div>
           )}
-          {call.live && <button type="button" data-voice="call-hangup" className={btn} onClick={() => tap('call band karo')}>⏹ {tx('Call band karo')}</button>}
+          {call.live && <button type="button" data-voice="call-hangup" className={btn} onClick={() => tap('call band karo')}>{tx('Call band karo')}</button>}
           {answerLine && <div className="text-zinc-100" data-testid="call-answer">{answerLine}</div>}
           {call.ripple_status === 'ready' && <button type="button" data-voice="call-ripple" className={btn} onClick={reOffer}>{tx('ChainMind update karo')}</button>}
           {call.ripple_status === 'done' && <div className="text-emerald-300">ChainMind ✓ {call.dependency_name} → {call.answer_date_text}</div>}

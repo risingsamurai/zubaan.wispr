@@ -1,4 +1,5 @@
 import React, { Component, type ReactNode } from 'react';
+import { Icon } from './Icon';
 import { voiceBus } from '../voice/bus.js';
 import { tx } from '@zubaan/shared';
 
@@ -57,7 +58,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           data-voice="error-boundary"
         >
           <div className="flex items-center gap-3 mb-3">
-            <span className="text-2xl">⚠️</span>
+            <span className="text-amber-300"><Icon name="alert" size={22} /></span>
             <div>
               <h2 className="text-lg font-bold text-white">{tx("Yeh screen load nahi hui")}</h2>
               <span className="text-xs font-mono text-red-400">

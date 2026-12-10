@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Language } from '@zubaan/shared';
 import { tx } from '@zubaan/shared';
+import { Icon } from './Icon';
 
 interface TopNavProps {
   language: Language;
@@ -79,7 +80,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <span>{chipLabel}</span>
           {fallbackReason && (
             <span className="text-amber-400 text-xs" title={fallbackReason}>
-              ⚠
+              <Icon name="alert" size={12} className="inline" />
             </span>
           )}
         </button>
@@ -123,7 +124,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             data-testid="nav-command"
             className="px-2.5 py-1.5 rounded bg-sky-500/15 border border-sky-400/40 text-sky-100 hover:bg-sky-500/25 transition"
           >
-            🤖 Zubaan Command
+            <span className="inline-flex items-center gap-1.5"><Icon name="cpu" size={14} />Zubaan Command</span>
           </button>
         )}
 

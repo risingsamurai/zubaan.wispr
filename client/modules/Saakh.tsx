@@ -33,7 +33,7 @@ export const Saakh: React.FC<{
           className={`${btn} ${months === 12 ? 'border-zinc-300 text-white' : ''}`}>{T('period', { months: 12 })}</button>
         <button type="button" data-voice="saakh-lang" className={btn}
           onClick={() => onAction({ kind: 'lang', lang: reportLang.startsWith('en') ? 'hi' : 'en' })}>{reportLang.startsWith('en') ? 'हिंदी' : 'English'}</button>
-        <button type="button" data-voice="saakh-read" className={btn} onClick={() => onAction({ kind: 'read' })}>▶ {tx("Sunao")}</button>
+        <button type="button" data-voice="saakh-read" className={btn} onClick={() => onAction({ kind: 'read' })}>{tx("Sunao")}</button>
         <button type="button" data-voice="saakh-print" className={btn} onClick={() => onAction({ kind: 'print' })}>{tx("Print karo")}</button>
         <button type="button" data-voice="saakh-share" className={btn} onClick={() => onAction({ kind: 'share' })}>{tx("Share karo")}</button>
         {share && <button type="button" data-voice="saakh-revoke" className={btn} onClick={() => onAction({ kind: 'revoke' })}>{tx("Link band karo")}</button>}

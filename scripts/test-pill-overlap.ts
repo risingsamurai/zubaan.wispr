@@ -17,7 +17,9 @@ async function clickable(page: Page, label: string) {
   check(`${label}: the pill is on screen`, pillShown);
   const covered = await page.locator(SEL).evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => {
     const r = e.getBoundingClientRect();
-    const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]];
+    // inset 3 px, or 30% on round controls (a corner point of a circle is outside it)
+    const k = getComputedStyle(e).borderRadius.includes('9999') || parseFloat(getComputedStyle(e).borderRadius) >= Math.min(r.width, r.height) / 2 ? Math.min(r.width, r.height) * 0.3 : 3;
+    const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + k, r.top + k], [r.right - k, r.bottom - k]];
     const bad = pts.some(([x, y]) => { const top = document.elementFromPoint(x, y); return !top || !(top === e || e.contains(top)); });
     return bad ? `${e.getAttribute('data-voice')}@${Math.round(r.top)}` : '';
   }).filter(Boolean));

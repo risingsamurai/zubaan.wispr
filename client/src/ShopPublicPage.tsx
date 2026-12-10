@@ -2,6 +2,7 @@
 // order-by-voice). The visitor's speech is recognised by their own browser; only the text reaches our
 // server, and it is never sent to Gemini. The helper can only ask questions or submit a request.
 import React, { useEffect, useRef, useState } from 'react';
+import { Icon } from '../ui/Icon';
 import { shopText, colourName, type ShopTextKey , SHOP_TYPE_PHRASE } from '@zubaan/shared';
 
 type Lang = 'hi' | 'en' | 'kn' | 'mr';
@@ -157,7 +158,7 @@ const ProductPage: React.FC<{ id: number }> = ({ id }) => {
           <section className="space-y-2 rounded-lg border border-[#2F2F2F] p-3">
             <p className="text-xs text-zinc-500" data-testid="product-notice">{T('c.notice')}</p>
             {!started
-              ? <button type="button" data-voice="shop-pub-start" className={btn} onClick={() => void start()}>🎙 {T('c.orderByVoice')}</button>
+              ? <button type="button" data-voice="shop-pub-start" className={btn} onClick={() => void start()}><Icon name="mic" size={16} className="mr-1 inline" />{T('c.orderByVoice')}</button>
               : (
                 <>
                   <ul className="max-h-64 space-y-1 overflow-auto text-sm" data-testid="agent-log">
@@ -166,7 +167,7 @@ const ProductPage: React.FC<{ id: number }> = ({ id }) => {
                   {state?.step !== 'done' && (
                     <div className="flex flex-wrap gap-2">
                       {SR
-                        ? <button type="button" data-voice="shop-pub-mic" className={btn} onClick={listen} disabled={listening}>{listening ? T('c.listening') : '🎙'}</button>
+                        ? <button type="button" data-voice="shop-pub-mic" className={btn} onClick={listen} disabled={listening}>{listening ? T('c.listening') : <Icon name="mic" size={18} />}</button>
                         : <p className="text-xs text-amber-300">{T('c.noSpeech')}</p>}
                       <input ref={typeRef} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={T('c.typeInstead')} data-voice="shop-pub-input"
                         className="min-w-0 flex-1 rounded-md border border-[#333] bg-transparent px-2 py-1 text-sm" />

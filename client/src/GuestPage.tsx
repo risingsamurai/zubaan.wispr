@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { Icon } from '../ui/Icon';
 import { RecognizerAdapter } from '../voice/recognizer.js';
 import { Speaker, findVoiceForLanguage } from '../voice/speaker.js';
 import { guestT } from '@zubaan/shared';
@@ -342,7 +343,7 @@ export const GuestPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#1a1a2e] text-white flex flex-col items-center justify-center p-6 text-center">
         <div className="w-full max-w-md bg-[#16213e] border border-amber-500/40 rounded-2xl p-8 shadow-2xl space-y-4">
-          <span className="text-3xl">⚠️</span>
+          <span className="inline-flex text-amber-300"><Icon name="alert" size={28} /></span>
           <h2 className="text-xl font-bold text-white tracking-wide">
             {loadError?.title || gt.linkNotFound}
           </h2>
@@ -446,7 +447,7 @@ export const GuestPage: React.FC = () => {
                 data-voice="guest-retry"
                 className="mt-2 px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5"
               >
-                🔄 {gt.saveFailedRetry}
+                {gt.saveFailedRetry}
               </button>
             )}
           </div>
@@ -462,7 +463,7 @@ export const GuestPage: React.FC = () => {
 
         {/* Consent / Info Notice */}
         <div className="p-3 bg-blue-950/40 border border-blue-800/40 rounded-lg text-xs text-blue-300 flex items-center space-x-2">
-          <span>ℹ️</span>
+          <span className="shrink-0"><Icon name="info" size={14} /></span>
           <span>{gt.consent}</span>
         </div>
 
@@ -480,7 +481,7 @@ export const GuestPage: React.FC = () => {
             data-voice="guest-voice-start"
             className="w-full py-3.5 rounded-xl bg-[#e94560] hover:bg-[#d63447] text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2"
           >
-            <span>🎙️</span>
+            <Icon name="mic" size={16} />
             <span>{gt.voiceStart}</span>
           </button>
         )}

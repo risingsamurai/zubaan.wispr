@@ -30,6 +30,41 @@ async function biggestText(page: Page) {
   });
 }
 
+// visible text with an emoji (Extended_Pictographic); line icons are SVG, never emoji
+async function emojis(page: Page) {
+  return page.evaluate(() => {
+    const out: string[] = []; const re = /\p{Extended_Pictographic}/u;
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const t = n.textContent || ''; const el = n.parentElement;
+      if (!el || !re.test(t)) continue;
+      if (el.closest('select, option, [data-testid="debug-panel"]')) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      out.push(t.trim().slice(0, 30));
+    }
+    return out;
+  });
+}
+
+// a word that the browser split over two lines (labels may wrap only between words)
+async function brokenWords(page: Page, sel: string) {
+  return page.evaluate((sel) => {
+    const bad: string[] = [];
+    document.querySelectorAll(sel).forEach((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const t = n.textContent || ''; const re = /\S+/g; let m: RegExpExecArray | null;
+        while ((m = re.exec(t))) {
+          const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+          const tops = new Set(Array.from(r.getClientRects()).filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+          if (tops.size > 1) bad.push(m[0]);
+        }
+      }
+    });
+    return bad;
+  }, sel);
+}
+
 async function overlaps(page: Page, sels: string[]) {
   return page.evaluate((sels) => {
     const boxes: Array<{ n: string; r: DOMRect }> = [];
@@ -78,6 +113,8 @@ async function overlaps(page: Page, sels: string[]) {
     check('home: grid columns 3/2/1', cols === (w >= 1024 ? 3 : w >= 768 ? 2 : 1), String(cols));
     const tHome = await biggestText(page);
     check('home: no text over 40px', tHome.max <= 40, `${tHome.max}px "${tHome.who}"`);
+    const eHome = await emojis(page);
+    check('home: no emoji (line icons only)', eHome.length === 0, eHome.slice(0, 5).join(' | '));
 
     await page.goto(`${BASE}/command`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1200);
@@ -85,6 +122,10 @@ async function overlaps(page: Page, sels: string[]) {
     check('/command idle: nothing overlaps', idle.length === 0, idle.slice(0, 4).join('; '));
     const tCmd = await biggestText(page);
     check('/command: no text over 40px', tCmd.max <= 40, `${tCmd.max}px "${tCmd.who}"`);
+    const eCmd = await emojis(page);
+    check('/command: no emoji (line icons only)', eCmd.length === 0, eCmd.slice(0, 5).join(' | '));
+    const broken = await brokenWords(page, '.zc-dlabel, .zc-ghost, [data-testid="pill-label"], .zc-wip');
+    check('/command: labels never break mid-word', broken.length === 0, broken.slice(0, 5).join(', '));
 
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('zubaan:command-say', { detail: { text: 'Promise Ledger kholo' } })));
     await page.waitForTimeout(2500);

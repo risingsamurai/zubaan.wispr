@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { Icon } from '../ui/Icon';
 import { tx } from '@zubaan/shared';
 import { sayExample, getUiLang } from '@zubaan/shared';
 
@@ -173,7 +174,7 @@ export const PromiseLedger: React.FC<PromiseLedgerProps> = ({
                       </td>
                       <td className="p-3.5">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${chip.className}`}>
-                          <span>{chip.icon}</span>
+                          <Icon name={chip.icon} size={14} />
                           <span>{chip.label}</span>
                         </span>
                       </td>

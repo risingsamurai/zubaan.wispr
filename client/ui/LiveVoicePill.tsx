@@ -83,7 +83,7 @@ export const LiveVoicePill: React.FC<LiveVoicePillProps> = ({ state, micLevel: m
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} data-testid="pill-dot" />
       <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] whitespace-nowrap" data-testid="pill-label">{label}</span>
       {look === 'reconnecting' && <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300/30 border-t-amber-300 motion-reduce:animate-none" aria-hidden="true" />}
-      {langTag && <span data-testid="pill-lang" className="font-mono text-xs uppercase tracking-wider text-sky-300 whitespace-nowrap">{langTag}</span>}
+      {langTag && <span data-testid="pill-lang" className={`font-mono text-xs uppercase tracking-wider text-sky-300 whitespace-nowrap ${langTag.length > 6 ? "hidden sm:inline" : ""}`}>{langTag}</span>}
 
       {state === 'listening' && !micMuted && (
         <span className="inline-flex h-3 items-end gap-[2px]" aria-hidden="true" data-testid="pill-bars" data-level={micLevel.toFixed(1)}>
