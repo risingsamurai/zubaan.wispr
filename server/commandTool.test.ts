@@ -67,6 +67,25 @@ describe('Command Center tools (Phase B)', () => {
     expect(r.j.tool_result.reason).toMatch(/Partly/);
   });
 
+  it('show_visual: chart data from the database only (a number the model sends is ignored); read only', async () => {
+    const before = commitmentCount();
+    const r = await post('/api/command/tool', { name: 'show_visual', args: { kind: 'bar', topic: 'balances', value: 999999 }, context: { language: 'en-IN' } });
+    expect(r.status).toBe(200);
+    expect(r.j.tool_result.ok).toBe(true);
+    const v = r.j.execution.results[0].result_data.visual;
+    expect(v.source).toBe('database');
+    expect(v.kind).toBe('bar');
+    const rows = db.prepare("SELECT customer_name, balance FROM commitments WHERE owner_id = ? AND status != 'draft' AND balance > 0 ORDER BY balance DESC LIMIT 6").all(OWNER) as any[];
+    expect(v.items.map((i: any) => i.value)).toEqual(rows.map((x) => Number(x.balance)));
+    expect(JSON.stringify(v)).not.toContain('999999');
+    expect(r.j.tool_result.say).toMatch(/Balance per order/);
+    expect(commitmentCount()).toBe(before);
+    const t = await post('/api/command/tool', { name: 'show_visual', args: { kind: 'bar', topic: 'due_dates' }, context: { language: 'hi-IN' } });
+    expect(t.j.execution.results[0].result_data.visual.kind).toBe('timeline');
+    const bad = await post('/api/command/tool', { name: 'show_visual', args: { kind: 'pie', topic: 'nonsense' }, context: { language: 'en-IN' } });
+    expect(['bar', 'timeline', 'list', 'card', 'compare']).toContain(bad.j.execution?.results?.[0]?.result_data?.visual?.kind ?? 'bar');
+  });
+
   it('a read runs through the executor and returns a code-made say line', async () => {
     const r = await post('/api/command/tool', { name: 'read_daily_hisaab', args: { date: '1999-01-01' }, context: { language: 'hi-IN' } });
     expect(r.status).toBe(200);

@@ -395,8 +395,12 @@ export class LiveVoiceEngine {
     const sc = m.serverContent;
     if (!sc) return;
     if (sc.interrupted) {
+      // barge-in: the owner talked over her. Time from the server message to an empty audio queue (target < 150 ms).
+      const t0 = performance.now();
+      const wasPlaying = this.sources.length > 0;
       this.stopPlayback();
       this.finishSay({ interrupted: true });
+      if (wasPlaying) { this.bargeStops.push(Math.round((performance.now() - t0) * 10) / 10); if (this.bargeStops.length > 50) this.bargeStops.shift(); }
     }
     // her own voice heard back through the speakers is not the owner (echo cancellation is on too)
     const echo = !!sc.inputTranscription?.text && (this.sources.length > 0 || !!this.turn.spoken) && isSelfEcho(this.turn.barge + String(sc.inputTranscription.text), this.turn.spoken.slice(-240));
@@ -605,6 +609,9 @@ export class LiveVoiceEngine {
     const numbersOk = p.interrupted ? check.extra.length === 0 : check.ok || !say.spoken.trim();
     say.resolve({ ok, interrupted: !!p.interrupted, numbersOk, heard: say.spoken });
   }
+
+  /** barge-in stop times (ms from the server's interrupted message to an empty audio queue) */
+  bargeStops: number[] = [];
 
   private stopPlayback() {
     for (const s of this.sources) { try { s.stop(); } catch { /* ended */ } }

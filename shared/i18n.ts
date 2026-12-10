@@ -708,7 +708,7 @@ export type VoiceAckKey =
   | 'draftReady' | 'waitHaan' | 'notUnderstood' | 'notUnderstoodHint'
   | 'brainFallback' | 'stopped' | 'stepsSkipped' | 'noHistory' | 'notFound'
   | 'riskCount' | 'toCollect' | 'whichOne' | 'askName'
-  | 'langSwitched' | 'trySay' | 'orWord';
+  | 'langSwitched' | 'trySay' | 'orWord' | 'visualShown' | 'visualEmpty';
 
 export type VoiceAckLang = 'hi' | 'en' | 'kn' | 'mr';
 
@@ -738,6 +738,8 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     noHistory: 'Peeche kuch nahi',
     notFound: '{name} nahi mila',
     riskCount: '{n} order risk mein (anumaan)',
+    visualShown: '{name}: {n} cheezein screen par',
+    visualEmpty: '{name}: abhi kuch nahi',
     toCollect: 'Kul {n} rupaye baaki',
     whichOne: 'Kaun sa {name}?',
     askName: 'Grahak ka naam boliye.',
@@ -768,6 +770,8 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     noHistory: 'Nothing to go back to',
     notFound: '{name} not found',
     riskCount: '{n} orders may slip',
+    visualShown: '{name}: {n} items on screen',
+    visualEmpty: '{name}: nothing yet',
     toCollect: '{n} rupees to collect',
     whichOne: 'Which {name}?',
     askName: 'Please say the customer name.',
@@ -798,6 +802,8 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     noHistory: 'ಹಿಂದೆ ಏನೂ ಇಲ್ಲ',
     notFound: '{name} ಸಿಗಲಿಲ್ಲ',
     riskCount: '{n} ಆರ್ಡರ್ ಅಪಾಯದಲ್ಲಿ (ಅಂದಾಜು)',
+    visualShown: '{name}: {n} ಐಟಂ ಪರದೆಯ ಮೇಲೆ',
+    visualEmpty: '{name}: ಇನ್ನೂ ಏನೂ ಇಲ್ಲ',
     toCollect: 'ಒಟ್ಟು {n} ರೂಪಾಯಿ ಬಾಕಿ',
     whichOne: 'ಯಾವ {name}?',
     askName: 'ಗ್ರಾಹಕರ ಹೆಸರು ಹೇಳಿ.',
@@ -828,6 +834,8 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     noHistory: 'मागे काही नाही',
     notFound: '{name} सापडले नाही',
     riskCount: '{n} ऑर्डर धोक्यात (अंदाज)',
+    visualShown: '{name}: {n} गोष्टी स्क्रीनवर',
+    visualEmpty: '{name}: अजून काही नाही',
     toCollect: 'एकूण {n} रुपये बाकी',
     whichOne: 'कोणता {name}?',
     askName: 'ग्राहकाचे नाव सांगा.',

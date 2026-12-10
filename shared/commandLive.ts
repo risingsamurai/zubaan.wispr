@@ -128,7 +128,7 @@ export const COMMAND_LIVE_TOOLS = [
   'read_order_lookup', 'read_balance_summary', 'read_due_this_week', 'read_order_history',
   'read_blocked_orders', 'read_risk_list', 'read_daily_hisaab', 'read_latest_customer_clip',
   'list_slips', 'search_slips', 'open_slip', 'get_slip_summary', 'latest_customer_reply',
-  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice', 'ui_press',
+  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice', 'ui_press', 'show_visual',
   // writes: they only PROPOSE; the existing "haan" gate saves
   'order_create', 'order_record_payment', 'order_change_date',
   'dependency_add', 'dependency_report_delay', 'spec_create', 'service_add_record',

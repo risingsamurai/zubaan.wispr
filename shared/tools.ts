@@ -343,6 +343,22 @@ export const CORE_TOOLS: ToolDefinition[] = [
     actionId: 'promise-ledger.filter',
   },
   {
+    name: 'show_visual',
+    description: 'Draw a small chart or card in the Command Center from the database: kind bar|timeline|list|card|compare, topic balances|due_dates|risk|parts|customer. Use customer_name for a card, and customer_name plus other_name for compare. Every number and date is filled in by code.',
+    kind: 'read',
+    consequential: false,
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['bar', 'timeline', 'list', 'card', 'compare'], description: 'How to draw it.' },
+        topic: { type: 'string', enum: ['balances', 'due_dates', 'risk', 'parts', 'customer'], description: 'What to show.' },
+        customer_name: { type: 'string', description: 'A customer name (card, compare).' },
+        other_name: { type: 'string', description: 'The second customer (compare).' },
+      },
+      required: ['topic'],
+    },
+  },
+  {
     name: 'read_risk_list',
     description: 'Get list of orders at risk of delay (anumaan) from FutureSight.',
     kind: 'read',

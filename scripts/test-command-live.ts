@@ -162,6 +162,26 @@ async function main() {
     speak(String(r2?.response?.say || '')); turnEnd();
     await page.waitForTimeout(300);
 
+    console.log('\n[3b] show_visual: a chart built from the database');
+    owner('baaki paisa chart mein dikhao');
+    const idv = call('show_visual', { kind: 'bar', topic: 'balances' });
+    const rv = await waitResp(idv);
+    await page.waitForTimeout(300);
+    const vItems = await page.locator('[data-testid="command-visual"] [data-testid="visual-item"]').count();
+    const apiBal = ((await getJson('/api/commitments').catch(() => [])) as any[]).filter((c) => Number(c.balance) > 0).length;
+    check('show_visual answered ok and a bar chart is drawn with one bar per order with a balance (from the DB)', rv?.response?.ok === true && (await page.locator('[data-testid="command-visual"][data-kind="bar"]').count()) === 1 && vItems === Math.min(6, apiBal), `${vItems} bars, ${apiBal} orders with a balance`);
+    await page.click('[data-testid="command-visual-close"]');
+    check('the chart closes (cmd-visual-close)', (await page.locator('[data-testid="command-visual"]').count()) === 0);
+    turnEnd();
+    await page.waitForTimeout(300);
+    owner('Ravi ka order kholo, nahi nahi, hisaab wala');
+    const idc1 = call('nav_open', { target: 'promise-ledger' }); await waitResp(idc1);
+    const idc2 = call('nav_open', { target: 'daily-hisaab' }); await waitResp(idc2);
+    await page.waitForTimeout(300);
+    check('mid-sentence correction: the earlier step stays on screen, struck through', (await page.locator('[data-testid="cmd-node"][data-superseded="1"]').count()) === 1);
+    turnEnd();
+    await page.waitForTimeout(300);
+
     console.log('\n[4] A write only proposes; the existing gate saves after the owner\'s yes');
     const before = await commitment();
     owner('Ravi ne 300 diye');
@@ -269,6 +289,15 @@ async function main() {
     const stopped = await page.evaluate(() => (window as any).__cmdEvents.filter((e: any) => e.type === 'stopped').slice(-1)[0]);
     check('"ruko" heard → audio cut locally (< 100 ms)', Boolean(stopped) && stopped.ms < 100, JSON.stringify(stopped));
     check('Gemini audio queue empty after ruko', !(await page.evaluate(() => (window as any).__zubaanLive.isPlaying())));
+    turnEnd(); await page.waitForTimeout(400);
+    owner('Ravi ka hisaab');
+    for (let i = 0; i < 6; i++) speak('Ravi ji ka hisaab yeh hai.');
+    await page.waitForTimeout(150);
+    const playingBefore = await page.evaluate(() => (window as any).__zubaanLive.isPlaying());
+    socket!.send(JSON.stringify({ serverContent: { interrupted: true } }));
+    await page.waitForTimeout(150);
+    const barge = await page.evaluate(() => (window as any).__zubaanLive.bargeStops.slice(-1)[0]);
+    check('barge-in (server interrupted while she speaks): playback stops < 150 ms', playingBefore && typeof barge === 'number' && barge < 150 && !(await page.evaluate(() => (window as any).__zubaanLive.isPlaying())), `${barge} ms`);
     turnEnd(); await page.waitForTimeout(400);
     const dropped0 = await page.evaluate(() => (window as any).__zubaanLive.droppedChunks);
     speak('Namaste! Main Zubaan hoon.'); // no owner speech in this turn

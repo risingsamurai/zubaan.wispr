@@ -99,7 +99,7 @@ export function stepLabel(tool: string, lang?: string | null): { icon: string; l
     order_change_date: ['📅', 'Tareekh badalna', 'Change date'], dependency_add: ['🔗', 'Part jodna', 'Add part'], dependency_report_delay: ['⏳', 'Deri likhna', 'Mark delay'],
     spec_create: ['📐', 'Naap likhna', 'Save spec'], service_add_record: ['🔧', 'Service likhna', 'Save service'], send_to_customer: ['📨', 'Grahak ko batana', 'Tell customer'],
     dispute_propose: ['⚖️', 'Vivaad dekha', 'Dispute opened'], read_daily_hisaab: ['💰', 'Hisaab dikhaya', 'Accounts shown'], read_balance_summary: ['💰', 'Baaki dekha', 'Balance checked'],
-    read_risk_list: ['🔭', 'Risk dekha', 'Risk checked'], read_blocked_orders: ['🔗', 'Ruke order', 'Blocked orders'], read_due_this_week: ['📅', 'Is hafte', 'Due this week'],
+    show_visual: ['📊', 'Chart dikhaya', 'Chart shown'], read_risk_list: ['🔭', 'Risk dekha', 'Risk checked'], read_blocked_orders: ['🔗', 'Ruke order', 'Blocked orders'], read_due_this_week: ['📅', 'Is hafte', 'Due this week'],
     nav_open: ['🧭', 'Screen khola', 'Screen opened'], nav_screen: ['🧭', 'Screen khola', 'Screen opened'], nav_back: ['↩️', 'Peeche gaye', 'Went back'], nav_home: ['🏠', 'Home khola', 'Home opened'],
     nav_row: ['📂', 'Row khola', 'Row opened'], ui_verify_record: ['🛡️', 'Record jaancha', 'Record checked'], read_latest_customer_clip: ['🎧', 'Clip suni', 'Clip found'],
     search_slips: ['💬', 'Slip khoji', 'Slips searched'], list_slips: ['💬', 'Slips dikhayi', 'Slips shown'], read_business_query: ['📊', 'Jawab diya', 'Answered'],

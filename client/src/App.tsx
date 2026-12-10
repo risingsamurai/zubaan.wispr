@@ -957,6 +957,12 @@ export const App: React.FC = () => {
         }
 
         switch (data.client_action || tool) {
+          case 'show_visual': {
+            // a chart/card built by the server from the database; drawn in the Command Center (numbers from code)
+            if (data.visual) emitCommandEvent({ type: 'visual', visual: data.visual });
+            await ackThen(r.spoken_reply || '');
+            break;
+          }
           case 'nav_open':
           case 'nav_screen':
           case 'nav_home': {

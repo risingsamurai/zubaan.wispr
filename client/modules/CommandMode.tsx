@@ -14,6 +14,7 @@ import { formatLangTag } from '@zubaan/shared';
 import { HelpCard } from '../ui/HelpCard.js';
 import { Icon } from '../ui/Icon.js';
 import { LiveBrain, BRAIN_REPLAY_EVENT } from '../ui/LiveBrain.js';
+import { VisualCard, type VisualData } from '../ui/VisualCard.js';
 import { recordLatency } from '../voice/latencyStats.js';
 
 export const COMMAND_EVENT = 'zubaan:command-event';
@@ -27,7 +28,7 @@ export const commandController: {
 } = { handle: null };
 
 type NodeStatus = 'active' | 'ok' | 'wait' | 'fail' | 'skipped';
-interface PlanNode { id: string; kind: 'heard' | 'understood' | 'step' | 'confirm' | 'done'; icon: string; label: string; status: NodeStatus; ms: number | null; detail?: string; tool?: string; args?: Record<string, unknown>; found?: string; startMs?: number }
+interface PlanNode { id: string; kind: 'heard' | 'understood' | 'step' | 'confirm' | 'done'; icon: string; label: string; status: NodeStatus; ms: number | null; detail?: string; tool?: string; args?: Record<string, unknown>; found?: string; startMs?: number; superseded?: boolean }
 type RobotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'waiting' | 'done' | 'error';
 
 interface Props {
@@ -66,6 +67,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
     return s ? s.replace(/\{(\w+)\}/g, (_, x) => String(v?.[x] ?? '')) : commandText(language, k, v);
   };
   const [nodes, setNodes] = useState<PlanNode[]>([]);
+  const [visual, setVisual] = useState<VisualData | null>(null);
   const [transcript, setTranscript] = useState('');
   const [reply, setReply] = useState('');
   const [robot, setRobot] = useState<RobotState>('idle');
@@ -118,6 +120,10 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
         const r = d.result || {};
         const st: NodeStatus = r.skipped ? 'skipped' : r.proposal ? 'wait' : r.success === false ? 'fail' : 'ok';
         setN((n) => n.map((x) => (x.id === `step-${d.index}` ? { ...x, status: st, ms, label: st === 'ok' && x.tool ? humanStepLabel(x.tool, x.args, true, language).label : x.label } : x)));
+      } else if (d.type === 'visual') {
+        setVisual(d.visual as VisualData);
+        setPanelOpen(true);
+        setView('brain');
       } else if (d.type === 'say') {
         setReply(String(d.text || ''));
       } else if (d.type === 'confirmed') {
@@ -178,6 +184,10 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
           let next = n.some((x) => x.kind === 'heard') ? n : [{ id: 'heard', kind: 'heard' as const, icon: '👂', label: T('heard'), status: 'ok' as NodeStatus, ms: 0, detail: String(d.heard || '') }, ...n];
           next = next.map((x) => (x.kind === 'heard' && x.status === 'active' ? { ...x, status: 'ok' as NodeStatus, ms } : x));
           if (!next.some((x) => x.kind === 'understood')) next = [...next, { id: 'understood', kind: 'understood' as const, icon: '🧠', label: T('understood'), status: 'ok' as NodeStatus, ms, detail: 'gemini-live tools' }];
+          // a mid-sentence correction ("Ravi ka... nahi, Sharma ka"): the same tool again in this turn with other
+          // arguments; the earlier step stays on screen, struck through
+          const argsKey = JSON.stringify(d.args || {});
+          next = next.map((x) => (x.kind === 'step' && x.tool === String(d.name) && JSON.stringify(x.args || {}) !== argsKey && !x.superseded && x.status !== 'wait' ? { ...x, superseded: true } : x));
           next = [...next, { id, kind: 'step' as const, icon: sl.icon, label: sl.label, status: 'active' as NodeStatus, ms: null, detail: `${d.name} ${JSON.stringify(d.args || {})}`, tool: String(d.name), args: d.args || {}, startMs: ms }];
           // at most 4 step circles (the plan limit): the oldest finished step makes room
           const steps = next.filter((x) => x.kind === 'step');
@@ -502,7 +512,8 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
                   {nodes.map((n, i) => (
                     <li key={n.id} style={{ order: nodes.length - i }} className={i < hidden ? 'hidden' : ''}>
                       <button type="button" data-voice="cmd-node" data-testid="cmd-node" data-kind={n.kind} data-status={n.status} onClick={() => setDetail(n)}
-                        className={`zc-step zc-${n.status} flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left ${n.status === 'skipped' ? 'line-through opacity-60' : ''}`}>
+                        data-superseded={n.superseded ? '1' : undefined}
+                        className={`zc-step zc-${n.status} flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left ${n.status === 'skipped' || n.superseded ? 'line-through opacity-60' : ''}`}>
                         <Icon name={n.icon} size={18} className="mt-0.5 text-white/80" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{n.label}</span>
@@ -543,7 +554,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
             <button type="button" role="tab" aria-selected={view === 'brain'} data-voice="cmd-view-brain" data-testid="cmd-view-brain" onClick={() => setView('brain')} className="zc-ghost zc-ghost-sm"><Icon name="cpu" size={12} />{T('viewBrain')}</button>
             <button type="button" role="tab" aria-selected={view === 'result'} data-voice="cmd-view-result" data-testid="cmd-view-result" onClick={() => setView('result')} className="zc-ghost zc-ghost-sm"><Icon name="monitor" size={12} />{T('viewResult')}</button>
           </div>
-          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} /></div>
+          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} />{visual && <VisualCard visual={visual} language={language} onClose={() => setVisual(null)} />}</div>
           <div ref={asideRef} id={panelHostId} className="zc-slot" aria-hidden="true" />
         </aside>
       </div>

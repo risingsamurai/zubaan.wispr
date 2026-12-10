@@ -5,6 +5,7 @@ import { parseNumbers, parseDates, voiceAck, extractCustomerName, type Plan, typ
 import { createProposal, generateReadbackText, normalizeReadbackLang } from '../assistant.js';
 import { executeSlipTool, SLIP_TOOLS } from './slipTools.js';
 import { answerShopQuestion } from '../shopQueries.js';
+import { buildVisual } from './visual.js';
 
 const SHOP_TOOLS = new Set(['customer_balance', 'order_status', 'orders_due', 'earnings', 'at_risk_orders', 'open_disputes']);
 
@@ -174,6 +175,16 @@ export function executePlan(
     }
 
     // ── Reads answered from the database, spoken from templates ──
+    if (tool === 'show_visual') {
+      const a = (step.args || {}) as Record<string, unknown>;
+      const visual = buildVisual(ownerId, a.kind, a.topic, a.customer_name, a.other_name);
+      const name = ownerLang === 'en' ? visual.title.en : visual.title.hi;
+      const line = voiceAck(planLang, visual.items.length ? 'visualShown' : 'visualEmpty', { name, n: visual.items.length });
+      report.results.push({ step, success: true, action_type: 'read', executed_immediately: true, result_data: { client_action: 'show_visual', visual }, spoken_reply: line });
+      report.overall_reply = line;
+      continue;
+    }
+
     if (tool === 'read_risk_list' || tool === 'read_blocked_orders') {
       const n = countAtRisk(ownerId);
       report.results.push({

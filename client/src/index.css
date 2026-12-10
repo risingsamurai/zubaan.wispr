@@ -190,3 +190,25 @@ body {
 .zr-muted h3 { color: #a1a1aa; }
 .zr-wip { flex: none; padding: 1px 6px; border: 1px dashed rgba(255,255,255,.28); border-radius: 4px; font: 600 9.5px/1.5 ui-monospace, monospace; letter-spacing: .12em; color: #a1a1aa; white-space: nowrap; }
 .zr-row:focus-visible { outline: 2px solid #2DD4BF; outline-offset: -2px; }
+
+/* show_visual card (data from the database; one teal hue; values labelled) */
+.zc-visual { margin-top: 8px; max-height: 260px; overflow: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: #0E1217; padding: 8px 10px 10px; }
+.zc-vsrc { font: 500 9.5px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.45); white-space: nowrap; }
+.zc-vempty { margin: 8px 0 0; font-size: 12px; color: rgba(255,255,255,.6); }
+.zc-vbars, .zc-vlist, .zc-vtime { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.zc-vbars li { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.zc-vlab { color: rgba(255,255,255,.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zc-vtrack { height: 8px; border-radius: 4px; background: rgba(255,255,255,.06); overflow: hidden; }
+.zc-vbar { display: block; height: 100%; border-radius: 4px; background: #2DD4BF; }
+.zc-vval { font: 600 12px ui-monospace, monospace; color: #fff; white-space: nowrap; }
+.zc-vlist li { display: flex; align-items: baseline; gap: 8px; font-size: 12px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.zc-vlist .zc-vval { margin-left: auto; }
+.zc-vsub { font-size: 11px; color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zc-vtime { position: relative; padding-left: 14px; }
+.zc-vtime::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; border-left: 1px dashed rgba(255,255,255,.2); }
+.zc-vtime li { position: relative; display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.zc-vdot { position: absolute; left: -13px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #2DD4BF; box-shadow: 0 0 0 2px #0E1217; }
+.zc-vdate { font: 600 11px ui-monospace, monospace; color: #99f6e4; min-width: 48px; }
+.zc-vcard { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 8px 0 0; }
+.zc-vcard dt { font: 600 9.5px ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.zc-vcard dd { margin: 2px 0 0; font: 600 16px ui-monospace, monospace; color: #fff; }
