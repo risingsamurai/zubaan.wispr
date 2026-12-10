@@ -42,6 +42,9 @@ const T = {
     capabilitiesIntro: 'Main yeh kar sakti hoon.', summary: '{n} kaam hue.', summaryWait: '{n} kaam hue. Ab aapki haan chahiye.',
     panelEmpty: 'Boliye: jo screen chahiye, woh yahan khulegi.', transcriptBtn: 'Poori baatcheet',
     nodeDetail: '{label}: {ms} ms', noNode: 'Abhi koi kadam nahi hai.', transcript: 'Aapne kaha', reply: 'Zubaan', suggestions: 'Aage kya',
+    reconnecting: 'Dobara jod rahi hoon… (koshish {n})', geminiDown: 'Gemini juda nahi hai. Internet check kijiye.', readOnScreen: 'Kripya screen par padhiye.',
+    notConnected: 'Gemini juda nahi hai: yeh line screen par hai.', notReady: '{label} abhi taiyaar nahi hai. {reason}', changeAsk: 'Kaun sa number badalna hai? Jaise "500 nahi 600".',
+    sessionEnd: 'Theek hai, band kar rahi hoon.',
   },
   en: {
     title: 'Zubaan Command', exit: 'Back', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking',
@@ -54,6 +57,9 @@ const T = {
     capabilitiesIntro: 'Here is what I can do.', summary: '{n} steps done.', summaryWait: '{n} steps done. Now I need your yes.',
     panelEmpty: 'Speak: the screen you ask for opens here.', transcriptBtn: 'Transcript',
     nodeDetail: '{label}: {ms} ms', noNode: 'No step yet.', transcript: 'You said', reply: 'Zubaan', suggestions: 'Next',
+    reconnecting: 'Reconnecting… (try {n})', geminiDown: 'Gemini not connected. Check the internet.', readOnScreen: 'Please read it on screen.',
+    notConnected: 'Gemini is not connected: the line is on screen.', notReady: '{label} is not ready yet. {reason}', changeAsk: 'Which number should change? Say it like "not 500, 600".',
+    sessionEnd: 'Okay, closing.',
   },
 } as const;
 export type CommandKey = keyof typeof T.hi;

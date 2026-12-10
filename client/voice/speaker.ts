@@ -70,6 +70,10 @@ export class Speaker {
   private lastVoice = '';
   private currentText = '';
   private live: LiveVoiceEngine | null = null;
+  /** gemini_only (server ZUBAAN_VOICE_MODE): every line is said by Gemini Live; never speechSynthesis or server TTS. */
+  private geminiOnly = false;
+  /** Gemini-only: a line Gemini could not say right (twice) or could not say at all is shown as text with this note. */
+  private onReadOnScreen?: (text: string, reason: 'NUMBER_MISMATCH' | 'NOT_CONNECTED') => void;
 
   constructor(lang = 'hi-IN') {
     this.lang = lang;
@@ -84,6 +88,46 @@ export class Speaker {
   private textOnly: string | null = null;
   public setTextOnly(langName: string | null) {
     this.textOnly = langName;
+  }
+
+  public setGeminiOnly(on: boolean, onReadOnScreen?: (text: string, reason: 'NUMBER_MISMATCH' | 'NOT_CONNECTED') => void) {
+    this.geminiOnly = on;
+    this.onReadOnScreen = onReadOnScreen;
+  }
+  public isGeminiOnly() { return this.geminiOnly; }
+
+  /**
+   * Gemini-only: say the exact app line through Gemini Live. A number that comes out different: her audio is cut and
+   * she is sent the same line again ("say exactly"); a second mismatch, or no connection: the line is shown on screen.
+   */
+  private async speakGeminiOnly(text: string): Promise<void> {
+    const live = this.live;
+    if (!live || !live.isReady()) {
+      this.lastVoice = 'none:not-connected';
+      (window as any).__zubaanLastVoice = this.lastVoice;
+      this.onReadOnScreen?.(text, 'NOT_CONNECTED');
+      if (this.onEndCallback) setTimeout(() => this.onEndCallback!(), 250);
+      return;
+    }
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const r = await live.speak(text, {
+        onStart: () => {
+          this.isSpeaking = true;
+          this.lastVoice = `gemini-live:${live.voice}`;
+          (window as any).__zubaanLastVoice = this.lastVoice;
+          this.onStartCallback?.();
+        },
+      });
+      this.isSpeaking = false;
+      if (r.interrupted || (r.ok && r.numbersOk)) {
+        if (!r.interrupted && this.onEndCallback) setTimeout(() => this.onEndCallback!(), 250);
+        return;
+      }
+      (window as any).__zubaanSpeakRetries = ((window as any).__zubaanSpeakRetries || 0) + 1;
+      if (!r.ok && !live.isReady()) break;
+    }
+    this.onReadOnScreen?.(text, live.isReady() ? 'NUMBER_MISMATCH' : 'NOT_CONNECTED');
+    if (this.onEndCallback) setTimeout(() => this.onEndCallback!(), 250);
   }
 
   public setLang(lang: string) {
@@ -113,6 +157,12 @@ export class Speaker {
   public async speak(text: string, opts: { deviceOnly?: boolean } = {}): Promise<void> {
     // Test hook: tests set window.__zubaanSpokenLog = [] to capture every spoken line.
     if (typeof window !== 'undefined') (window as any).__zubaanSpokenLog?.push(text);
+    if (this.geminiOnly) {
+      this.stopAudio();
+      this.currentText = text;
+      if (typeof window !== 'undefined') (window as any).__zubaanUtteredLog?.push(text);
+      return this.speakGeminiOnly(text);
+    }
     return new Promise(async (resolve) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         console.warn('speechSynthesis not supported.');
@@ -314,6 +364,7 @@ export class Speaker {
   public stop() {
     this.stopAudio();
     this.live?.stopSpeaking();
+    if (this.geminiOnly) { this.isSpeaking = false; this.onEndCallback?.(); return; }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       this.isSpeaking = false;

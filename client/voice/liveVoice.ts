@@ -8,7 +8,7 @@
 //   - If a number in what it said differs from the line, speak() reports numbersOk=false and the
 //     Speaker re-says the line in the device voice.
 //   - Thought parts are dropped (liveAudioParts) and model text is never shown.
-import { liveAudioParts, spokenNumbersMatch, sayTurn, LIVE_TURN_TOOL, LIVE_IN_RATE, LIVE_OUT_RATE, numberGuard, transcriptFitsInput, languageLeadIn, liveLanguageCode, type LiveLang, type CommandToolResult } from '@zubaan/shared';
+import { liveAudioParts, spokenNumbersMatch, sayTurn, LIVE_TURN_TOOL, LIVE_IN_RATE, LIVE_OUT_RATE, numberGuard, transcriptFitsInput, languageLeadIn, TOOLS_ALLOWED_WHILE_HOLDING, liveLanguageCode, type LiveLang, type CommandToolResult } from '@zubaan/shared';
 
 /** Command Center mode: Gemini operates the app through tools (shared/commandLive.ts). */
 export interface CommandModeHooks {
@@ -30,6 +30,8 @@ export interface CommandModeHooks {
   onWrongScript?: (heard: string) => void;
   /** The server will close this connection soon (goAway): reconnect with the resumption handle. */
   onGoAway?: () => void;
+  /** A Live turn ended: what she said, whether a guard cut it, and the code-made lines of the turn. */
+  onTurnDone?: (t: { spoken: string; flagged: boolean; lines: string[] }) => void;
 }
 
 export interface LiveEngineEvents {
@@ -110,8 +112,10 @@ export class LiveVoiceEngine {
   public reply = '';
   /** Latest session-resumption handle (valid 2 h after the session ends, per the Live docs). */
   public resumeHandle: string | null = null;
+  /** The owner's words in the current Live turn (input transcription), for the confirmation gate. */
+  public currentHeard() { return this.turn.heard.trim(); }
   private cmd: CommandModeHooks | null = null;
-  private turn = { heard: '', spoken: '', barge: '', lines: [] as string[], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false };
+  private turn = { heard: '', spoken: '', barge: '', lines: [] as string[], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[] };
   private toolChain: Promise<void> = Promise.resolve();
   public voice = '';
   public model = '';
@@ -335,7 +339,7 @@ export class LiveVoiceEngine {
   }
 
   private resetTurn() {
-    this.turn = { heard: '', spoken: '', barge: '', lines: [], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false };
+    this.turn = { heard: '', spoken: '', barge: '', lines: [], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[] };
   }
 
   private onCommandMessage(m: any) {
@@ -349,8 +353,9 @@ export class LiveVoiceEngine {
         this.toolChain = this.toolChain.then(async () => {
           const heard = this.turn.heard.trim();
           this.turn.tools++;
+          if (call.name === 'report_owner_reply') this.turn.replyReported = true;
           let result: CommandToolResult;
-          if (hooks.isHolding()) {
+          if (hooks.isHolding() && !(TOOLS_ALLOWED_WHILE_HOLDING as readonly string[]).includes(call.name)) {
             this.turn.suppressed = true;
             this.stopPlayback();
             result = { ok: false, say: '', error: 'WAITING_FOR_OWNER' };
@@ -363,6 +368,9 @@ export class LiveVoiceEngine {
             try { result = await hooks.onToolCall(call, heard); } catch (e: any) { result = { ok: false, say: '', error: `APP_ERROR: ${String(e?.message || e).slice(0, 80)}` }; }
           }
           if (result.say) this.turn.lines.push(result.say);
+          // read_screen: the screen's own (code-made) text may be quoted; its numbers are allowed, but never required
+          const screenText = (result.data as any)?.screen_text;
+          if (typeof screenText === 'string' && screenText) this.turn.extraAllowed.push(screenText);
           this.send({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: result }] } });
         });
       }
@@ -419,7 +427,7 @@ export class LiveVoiceEngine {
             }
           }
         }
-        const g = numberGuard(this.turn.lines, this.turn.spoken, false, !['hi', 'en'].includes(this.reply));
+        const g = numberGuard([...this.turn.lines, ...this.turn.extraAllowed], this.turn.spoken, false, !['hi', 'en'].includes(this.reply));
         if (!g.ok && !this.turn.flagged) {
           this.turn.flagged = true;
           this.turn.suppressed = true;
@@ -437,16 +445,17 @@ export class LiveVoiceEngine {
       void this.toolChain.then(() => {
         if (this.turn !== t) return;
         if (!t.flagged && !t.suppressed && t.spoken.trim()) {
-          const g = numberGuard(t.lines, t.spoken, true, !['hi', 'en'].includes(this.reply));
+          const g = numberGuard([...t.lines, ...t.extraAllowed], t.spoken, !t.extraAllowed.length, !['hi', 'en'].includes(this.reply));
           if (!g.ok) { t.flagged = true; this.stopPlayback(); hooks.onNumberMismatch?.([...t.lines], t.spoken, g.extra); }
         }
         if (t.langWrong) { hooks.onWrongLanguage?.([...t.lines], t.spoken); if (t.lines.length) hooks.onModelLine?.(t.lines.join(' '), true); }
         else if (t.spoken.trim()) hooks.onModelLine?.(t.spoken.trim(), true);
+        hooks.onTurnDone?.({ spoken: t.spoken, flagged: t.flagged || t.suppressed, lines: [...t.lines] });
         const heard = t.heard.trim();
         if (heard) {
           hooks.onOwnerLine?.(heard, true);
           // The app's own paths: a reply to a pending write, a turn Gemini did not act on, or speech in another script.
-          if (hooks.isHolding() || !t.tools) {
+          if ((hooks.isHolding() && !t.replyReported) || !t.tools) {
             if (this.input && !transcriptFitsInput(heard, this.input)) hooks.onWrongScript?.(heard);
             else this.events.onFinal?.(heard);
           }

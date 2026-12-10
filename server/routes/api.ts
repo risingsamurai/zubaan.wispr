@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { voiceMode } from '../voiceMode.js';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -47,7 +48,7 @@ const handleAudioUpload = (req: Request, res: Response, next: any) => {
 import { computeHash, verifyChain, type StoredEvent } from '../hashchain.js';
 import { createProposal, getPendingProposal, generateReadbackText, routeMessage } from '../assistant.js';
 import { seedData } from '../seed.js';
-import { route as sharedRoute, validatePlan, checkFastPath, voiceAck } from '@zubaan/shared';
+import { route as sharedRoute, validatePlan, checkFastPath, voiceAck, parseProposalCorrection, applyProposalCorrection, LIVE_BROWSER_VOICE_DEFAULT } from '@zubaan/shared';
 import { GeminiError, GEMINI_DEFAULT_MODEL } from '../providers/gemini.js';
 import {
   getLlmAdapter,
@@ -160,6 +161,8 @@ apiRouter.get('/config', (req, res) => {
   const brain = describeBrain();
   res.json({
     speech_provider: process.env.SPEECH_PROVIDER || 'browser',
+    voice_mode: voiceMode(),
+    live_voice: process.env.GEMINI_BROWSER_LIVE_VOICE || LIVE_BROWSER_VOICE_DEFAULT,
     has_sarvam: Boolean(process.env.SARVAM_API_KEY),
     has_wispr: Boolean(process.env.WISPR_API_KEY),
     brain_mode: brainMode,
@@ -1027,6 +1030,21 @@ apiRouter.post('/proposals/:id/reject', (req, res) => {
     req.params.id
   );
   res.json({ success: true, message: 'Proposal cancelled' });
+});
+
+// A spoken correction to the PENDING write ("500 nahi 600", "advance 300"): parsed by code, the payload and read-back
+// are updated, and nothing is saved until a new yes (same update as confirm.edit in /api/route).
+apiRouter.post('/proposals/pending/amend', (req, res) => {
+  const ownerId = Number(req.body?.owner_id || 1);
+  const text = String(req.body?.text || '').slice(0, 200);
+  const pending = getPendingProposal(ownerId);
+  if (!pending) return res.status(409).json({ error: 'NO_PENDING', message: 'Nothing is waiting for a yes.', next_step: 'Give a command first.' });
+  const c = parseProposalCorrection(text, pending.payload as Record<string, unknown>);
+  if (!c) return res.status(422).json({ error: 'CORRECTION_NOT_UNDERSTOOD', message: 'The correction did not name a value I could change.', next_step: 'Say it like "500 nahi 600" or "advance 300".', proposal: pending });
+  const payload = applyProposalCorrection(pending.payload as Record<string, unknown>, c);
+  const readback = generateReadbackText(pending.kind, payload as any, req.body?.language);
+  db.prepare("UPDATE proposals SET payload_json = ?, readback_text = ? WHERE id = ?").run(JSON.stringify(payload), readback, pending.id);
+  res.json({ success: true, correction: c, proposal: { ...pending, payload, readback_text: readback } });
 });
 
 apiRouter.get('/pending-proposal', (req, res) => {

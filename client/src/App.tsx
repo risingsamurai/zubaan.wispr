@@ -9,6 +9,7 @@ import {
 import type { HelpScreen } from '@zubaan/shared';
 import { HybridEar, type EarMode } from '../voice/hybridEar.js';
 import { LiveVoicePill } from '../ui/LiveVoicePill.js';
+import { MiniRobot } from '../ui/MiniRobot.js';
 import { pillStateOf } from '@zubaan/shared';
 import { Speaker } from '../voice/speaker.js';
 import { setupHotkeys } from '../voice/hotkey.js';
@@ -33,6 +34,7 @@ import { PanchOverlay, panchController } from '../ui/PanchOverlay.js';
 import { CommandMode, commandController, emitCommandEvent } from '../modules/CommandMode.js';
 import { recordLatency } from '../voice/latencyStats.js';
 import { parseContactVoice, contactReadback, isExactConfirmPhrase, classifyReplyOffline, type ContactVoice } from '@zubaan/shared';
+import { decideLiveOwnerReply, COMMAND_FEATURES, type LiveOwnerDecision } from '@zubaan/shared';
 import { COMMAND_OPEN, commandText, isCommandClientTool, liveCmdLang, parseLanguageSwitch, langSwitchLine, type CommandToolResult, type LangSwitch, detectLineLang, formatLangTag, HOME_FEATURES } from '@zubaan/shared';
 import type { CommandModeHooks } from '../voice/liveVoice.js';
 import { Galla, gallaController } from '../modules/Galla.js';
@@ -150,6 +152,16 @@ export const App: React.FC = () => {
   const [brainNotice, setBrainNoticeState] = useState<{ code: string; message: string; next_step: string } | null>(null);
   // Gemini text brain paused (quota / repeated failures): until this time Classic answers at once
   const [geminiPausedUntil, setGeminiPausedUntil] = useState(0);
+  // ZUBAAN_VOICE_MODE from the server (GET /api/config); the browser cannot change it.
+  const [voiceMode, setVoiceMode] = useState<'gemini_only' | 'hybrid' | null>(null);
+  const geminiOnlyRef = useRef(false);
+  const [geminiDown, setGeminiDown] = useState(false);
+  const [liveVoiceName, setLiveVoiceName] = useState('Aoede');
+  // Gemini-only confirmation gate: when the read-back of the pending write finished being spoken
+  const readbackSpokenAtRef = useRef<number | null>(null);
+  // a typed/forwarded line that must take the older code path (e.g. a correction already parsed), not the Live branch
+  const bypassLiveBranchRef = useRef(false);
+  const applyOwnerDecisionRef = useRef<(d: LiveOwnerDecision) => Promise<CommandToolResult>>(async () => ({ ok: false, say: '' }));
   useEffect(() => {
     if (!geminiPausedUntil) return;
     const ms = geminiPausedUntil - Date.now();
@@ -214,6 +226,8 @@ export const App: React.FC = () => {
     fetch('/api/config').then(r => r.json()).then(c => {
       setServerConfig(c);
       setActiveProvider(c.speech_provider || 'browser');
+      setVoiceMode(c.voice_mode === 'hybrid' ? 'hybrid' : 'gemini_only');
+      if (c.live_voice) setLiveVoiceName(String(c.live_voice));
       if (c.public_base_url) setPublicBaseUrl(c.public_base_url);
       if (c.brain_mode) setBrainMode(c.brain_mode);
     }).catch(() => { });
@@ -284,6 +298,8 @@ export const App: React.FC = () => {
       // Logged without audio or text: only which numbers were added. The code-made lines are said again.
       fetch('/api/command/guard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ extra, lines: lines.length }) }).catch(() => {});
       emitCommandEvent({ type: 'number-guard', extra });
+      // the right line on screen at once; Gemini-only: she is sent the exact line again (never the browser voice)
+      if (lines.length) setPillCaption(lines.join(' '));
       if (lines.length) void speakerRef.current?.speak(lines.join(' '), { deviceOnly: true });
     },
     onWrongLanguage: (lines) => {
@@ -291,9 +307,14 @@ export const App: React.FC = () => {
       // code-made line (already in the reply language) is said instead. Only the fact is logged, no text.
       fetch('/api/command/guard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'language', lines: lines.length }) }).catch(() => {});
       emitCommandEvent({ type: 'language-guard', lines: lines.length });
+      if (lines.length) setPillCaption(lines.join(' '));
       if (lines.length) void speakerRef.current?.speak(lines.join(' '), { deviceOnly: true });
     },
     onStopHeard: (ms) => { speakerRef.current?.stop(); emitCommandEvent({ type: 'stopped', ms }); },
+    onTurnDone: (t) => {
+      // the read-back of a waiting write was spoken in full (not cut by a guard): the 30 s yes window starts now
+      if (pendingProposalRefEarly.current && !t.flagged && t.spoken.trim() && readbackSpokenAtRef.current == null) readbackSpokenAtRef.current = Date.now();
+    },
     onWrongScript: (heard) => {
       emitCommandEvent({ type: 'unclear', text: heard });
       void speakerRef.current?.speak(commandText(languageRef.current, 'unclearNoContext'), { deviceOnly: true });
@@ -403,7 +424,10 @@ export const App: React.FC = () => {
     const spk = new Speaker(languageRef.current);
     spk.setCallbacks(
       () => setSessionState('SPEAKING'),
-      () => resumeListening(),
+      () => {
+        if (geminiOnlyRef.current && pendingProposalRefEarly.current && readbackSpokenAtRef.current == null) readbackSpokenAtRef.current = Date.now();
+        resumeListening();
+      },
       (lang, text) => {
         setNoVoiceBanner({ text, lang });
         setPillCaption(text);
@@ -413,6 +437,7 @@ export const App: React.FC = () => {
     speakerRef.current = spk;
 
     const rec = new HybridEar({
+      onDown: (down) => setGeminiDown(down),
       onMode: (mode, detail) => {
         setEarMode(mode);
         setEarDetail(detail || '');
@@ -483,6 +508,41 @@ export const App: React.FC = () => {
     // Created once: a language switch must not tear down a live session (handleLanguageChange
     // retargets the recognizer and speaker instead).
   }, []);
+
+  // ZUBAAN_VOICE_MODE: gemini_only → the Live tool session runs on every page; no browser voice, recognizer or
+  // automatic Classic takeover. hybrid → the older behaviour (code kept, unused in gemini_only).
+  useEffect(() => {
+    if (!voiceMode) return;
+    const on = voiceMode === 'gemini_only';
+    geminiOnlyRef.current = on;
+    (window as any).__zubaanVoiceMode = voiceMode;
+    recognizerRef.current?.setGeminiOnly(on, on ? { input: cmdLangsRef.current.input, reply: cmdLangsRef.current.reply, hooks: commandHooksRef.current } : null);
+    speakerRef.current?.setGeminiOnly(on, (text, reason) => {
+      // Gemini could not say the line right (twice) or is not connected: the line stays on screen, never the browser voice
+      setNoVoiceBanner({ text, lang: reason === 'NUMBER_MISMATCH' ? commandText(languageRef.current, 'readOnScreen') : commandText(languageRef.current, 'notConnected') });
+      setPillCaption(text);
+      setTimeout(() => setNoVoiceBanner(null), 8000);
+    });
+  }, [voiceMode]);
+
+  // Gemini-only pre-warm: the first click or key press anywhere starts the Live session (browser audio rules need a gesture).
+  useEffect(() => {
+    if (voiceMode !== 'gemini_only') return;
+    const warm = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      // the mic / pill buttons start the session themselves; typing in a box is not a reason to open the mic
+      if (el?.closest?.('[data-voice="global.mic"],[data-voice^="voice-pill"],[data-voice="mic-toggle"],input,textarea,select')) return;
+      if (!sessionActiveRef.current && !(window as any).__zubaanNoPrewarm) void toggleSessionRef.current();
+      window.removeEventListener('pointerdown', warm, true);
+      window.removeEventListener('keydown', warm, true);
+    };
+    window.addEventListener('pointerdown', warm, true);
+    window.addEventListener('keydown', warm, true);
+    return () => { window.removeEventListener('pointerdown', warm, true); window.removeEventListener('keydown', warm, true); };
+  }, [voiceMode]);
+
+  // A new (or changed) waiting write: its read-back has not been spoken yet
+  useEffect(() => { readbackSpokenAtRef.current = null; }, [pendingProposal?.id, pendingProposal?.readback_text]);
 
   // Bottom pill: show "ended" for a moment after a session closes (any way it closes).
   const wasSessionActiveRef = useRef(false);
@@ -929,6 +989,12 @@ export const App: React.FC = () => {
           case 'ui_press': {
             const action = actionRegistry.getById(String(args.control));
             if (!action) break;
+            // A screen's nav control is only drawn on Home: from any other screen, open that screen directly
+            if (/^nav\./.test(action.id) && action.dataVoiceId && !findControl(action.dataVoiceId)) {
+              const target = action.id.slice(4);
+              await ackThen(voiceAck(language, 'press', { name: actionLabel(action, language) }), () => navigateTo(target));
+              break;
+            }
             // Open the control's own screen first if it is not on this one
             if (action.dataVoiceId && !findControl(action.dataVoiceId) && action.screen && action.screen !== currentScreenRef.current) {
               navigateTo(action.screen);
@@ -1063,6 +1129,28 @@ export const App: React.FC = () => {
         if (call.name === 'open_command_center') { openCommand(); result = { ok: true, say: commandText(L, 'welcome') }; }
         else if (call.name === 'exit_command_center') { exitCommand(); result = { ok: true, say: commandText(L, 'bye') }; }
         else if (call.name === 'stop') { speakerRef.current?.stop(); result = { ok: true, say: '' }; }
+        else if (call.name === 'end_session') {
+          result = { ok: true, say: commandText(L, 'sessionEnd') };
+          // close once her short line has played
+          const t0 = performance.now();
+          const tick = () => {
+            const ear = recognizerRef.current;
+            if (ear?.live.isPlaying() && performance.now() - t0 < 4000) { setTimeout(tick, 150); return; }
+            if (sessionActiveRef.current) void toggleSessionRef.current();
+          };
+          setTimeout(tick, 600);
+        }
+        else if (call.name === 'report_owner_reply') {
+          const ear = recognizerRef.current;
+          const latest = ear?.live.currentHeard() || liveHeardRef.current || '';
+          const d = decideLiveOwnerReply({ intent: String(call.args?.intent || 'unclear'), pending: Boolean(pendingProposalRefEarly.current), readbackSpokenAt: readbackSpokenAtRef.current, reply: String(call.args?.reply || latest), latestTranscript: latest });
+          result = await applyOwnerDecisionRef.current(d);
+        }
+        else if (call.name === 'read_screen') {
+          const root = (document.querySelector('[data-testid="command-panel"]') as HTMLElement | null) || (document.querySelector('main') as HTMLElement | null) || document.body;
+          const text = (root.innerText || '').replace(/\s+\n/g, '\n').replace(/\n{2,}/g, '\n').trim().slice(0, 1500);
+          result = { ok: true, say: '', data: { screen: currentScreenRef.current, screen_text: text } };
+        }
         else result = applyCommandLanguageRef.current(call.args as LangSwitch);
       } else {
         const res = await fetch('/api/command/tool', {
@@ -1077,6 +1165,13 @@ export const App: React.FC = () => {
           result = { ...j.tool_result, say: lines.filter(Boolean).join(' ') || j.tool_result?.say || '' };
         } else {
           result = j.tool_result || { ok: false, say: '', error: `HTTP_${res.status}` };
+        }
+        if (call.name === 'nav_open') {
+          const f = COMMAND_FEATURES.find((x) => x.screen === String(call.args?.target || '') && x.id !== 'customer-link');
+          if (f && f.verdict !== 'working') {
+            const cl = String(L).startsWith('en') ? 'en' : 'hi';
+            result = { ...result, ok: true, say: commandText(L, 'notReady', { label: f.label[cl], reason: f.reason?.[cl] || '' }).trim(), data: { ...(result.data || {}), ready: false } };
+          }
         }
       }
     } catch (e: any) {
@@ -1203,6 +1298,33 @@ export const App: React.FC = () => {
 
   const handleVoiceCommand = useCallback(async (text: string, startTs?: number) => {
     const ts = startTs || Date.now();
+    // ── Gemini-only (ZUBAAN_VOICE_MODE): Gemini Live hears every word and operates the app through tools on every page.
+    //    Nothing here falls back to the text brain, Classic or the browser voice. ──
+    if (geminiOnlyRef.current && !bypassLiveBranchRef.current) {
+      const said = text.trim();
+      const fromLive = liveHeardRef.current === text || liveHeardRef.current.trim() === said;
+      liveHeardRef.current = '';
+      const ear = recognizerRef.current;
+      if (!said) return;
+      if (fromLive && /^(bas[,\s]*)?(band karo|session band karo|stop listening|mic band karo|बंद करो|बस बंद करो)[.!।\s]*$/i.test(said)) {
+        if (sessionActiveRef.current) void toggleSessionRef.current();
+        return;
+      }
+      if (pendingProposalRef.current && fromLive) {
+        // Gemini heard a reply to the waiting write but did not report it: the same code gate decides, exact phrases only
+        const lbl = classifyReplyOffline(said);
+        const d = decideLiveOwnerReply({ intent: isExactConfirmPhrase(said) ? lbl.intent : 'unclear', pending: true, readbackSpokenAt: readbackSpokenAtRef.current, reply: said, latestTranscript: said });
+        const r = await applyOwnerDecisionRef.current(d);
+        if (r.say) await speakAndResume(r.say); else resumeListening();
+        return;
+      }
+      if (fromLive) { resumeListening(); return; } // Gemini already answered this turn herself
+      // typed text or a suggestion chip: Gemini handles it as the owner's turn
+      if (ear?.live.isReady() && ear.live.sendOwnerText(said)) { resumeListening(); return; }
+      setNoVoiceBanner({ text: commandText(languageRef.current, 'geminiDown'), lang: commandText(languageRef.current, 'notConnected') });
+      setTimeout(() => setNoVoiceBanner(null), 6000);
+      return;
+    }
     // ── Zubaan Command: "command kholo" from anywhere; inside it, natural replies to a pending write are labelled by
     //    the restricted classifier and then the plain "haan"/"nahi"/correction continues down the EXISTING flow. ──
     if (!commandOpenRef.current && COMMAND_OPEN.test(text.trim().replace(/[.!?]/g, ''))) {
@@ -1944,9 +2066,8 @@ export const App: React.FC = () => {
   }, [handleVoiceCommand]);
 
   // ── Confirm / Reject proposals ──
-  const confirmProposal = async () => {
-    if (!pendingProposal) return;
-    try {
+  /** The existing gate (POST /api/proposals/:id/confirm), without speaking. Returns the line to say. */
+  const confirmPendingQuiet = async (): Promise<string> => {
       const res = await fetch(`/api/proposals/${pendingProposal.id}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1975,15 +2096,19 @@ export const App: React.FC = () => {
           }
         } catch {}
       }
-      await speakAndResume(t(language).orderAdded);
+      return t(language).orderAdded;
+  };
+  const confirmProposal = async () => {
+    if (!pendingProposal) return;
+    try {
+      const line = await confirmPendingQuiet();
+      await speakAndResume(line);
     } catch {
       resumeListening();
     }
   };
 
-  const rejectProposal = async () => {
-    if (!pendingProposal) return;
-    try {
+  const rejectPendingQuiet = async (): Promise<string> => {
       await fetch(`/api/proposals/${pendingProposal.id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1991,7 +2116,36 @@ export const App: React.FC = () => {
       });
       setPendingProposal(null);
       setPillCaption(t(language).cancelled);
-      await speakAndResume(t(language).cancelled);
+      return t(language).cancelled;
+  };
+  /** Gemini-only: the code's decision on the owner's reply to a waiting write → the line to say (nothing spoken here). */
+  const applyOwnerDecision = async (d: LiveOwnerDecision): Promise<CommandToolResult> => {
+    const L = languageRef.current;
+    emitCommandEvent({ type: 'owner-decision', action: d.action, reason: (d as any).reason });
+    if (d.action === 'ignore') return { ok: true, say: '' };
+    if (!pendingProposal) return { ok: false, say: '', error: 'NO_PENDING' };
+    if (d.action === 'confirm') { flashVoiceControl('confirm-yes'); return { ok: true, say: await confirmPendingQuiet(), data: { saved: true } }; }
+    if (d.action === 'reject') { flashVoiceControl('confirm-no'); return { ok: true, say: await rejectPendingQuiet(), data: { saved: false } }; }
+    if (d.action === 'change') {
+      const r = await fetch('/api/proposals/pending/amend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner_id: 1, text: d.text, language: L }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.proposal) return { ok: false, say: commandText(L, 'changeAsk'), error: j.error || `HTTP_${r.status}` };
+      setPendingProposal(j.proposal);
+      readbackSpokenAtRef.current = null; // the new read-back must be spoken before a yes counts
+      emitCommandEvent({ type: 'proposal-updated', proposal: j.proposal, correction: j.correction });
+      return { ok: true, say: j.proposal.readback_text, data: { updated: true, field: j.correction?.field } };
+    }
+    // ask again: the read-back is said again, so the 30 s window restarts once it has been spoken
+    if (d.reason === 'too_late') readbackSpokenAtRef.current = null;
+    const again = commandText(L, `askAgain_${d.reason}` as any);
+    return { ok: true, say: d.reason === 'too_late' ? `${pendingProposal.readback_text || ''} ${again}`.trim() : again };
+  };
+  applyOwnerDecisionRef.current = applyOwnerDecision;
+  const rejectProposal = async () => {
+    if (!pendingProposal) return;
+    try {
+      const line = await rejectPendingQuiet();
+      await speakAndResume(line);
     } catch {
       resumeListening();
     }
@@ -2120,7 +2274,9 @@ export const App: React.FC = () => {
       <TopNav
         language={language}
         onLanguageChange={handleLanguageChange}
-        activeProvider={earMode === 'live' ? `Gemini · ${String(earDetail || '').split(' · ')[1] || 'Live'}` : earMode === 'connecting' ? 'connecting…' : activeProvider}
+        activeProvider={voiceMode === 'gemini_only'
+          ? `Gemini · ${earMode === 'live' ? (String(earDetail || '').split(' · ')[1] || liveVoiceName) : liveVoiceName}${earMode === 'reconnecting' ? ' · reconnecting' : earMode === 'connecting' ? ' · connecting' : ''}`
+          : earMode === 'live' ? `Gemini · ${String(earDetail || '').split(' · ')[1] || 'Live'}` : earMode === 'connecting' ? 'connecting…' : activeProvider}
         isSessionActive={sessionState !== 'IDLE'}
         onOpenVoiceTest={() => navigateTo('voice-test')}
         onOpenChecklist={() => navigateTo('checklist')}
@@ -2505,10 +2661,22 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Gemini-only: Gemini has been gone for 30 s. No automatic switch to the browser voice; the page stays usable by tap. */}
+      {voiceMode === 'gemini_only' && geminiDown && (
+        <div role="alert" data-testid="gemini-down-banner" className="fixed top-16 inset-x-0 z-50 mx-auto w-fit max-w-[90vw] rounded-b-lg border border-red-500/70 bg-[#2A1014] px-4 py-2 text-sm font-medium text-red-200 shadow-lg">
+          {commandText(language, 'geminiDown')}
+        </div>
+      )}
+      {/* Gemini-only: a small robot on every page (the Command Center shows the big one) */}
+      {voiceMode === 'gemini_only' && !commandOpen && (
+        <MiniRobot state={earMode === 'reconnecting' ? 'reconnecting' : geminiDown ? 'down' : pendingProposal ? 'waiting' : sessionState === 'SPEAKING' ? 'speaking' : sessionState === 'THINKING' ? 'thinking' : earMode === 'live' ? 'listening' : 'idle'}
+          label={earMode === 'reconnecting' ? commandText(language, 'reconnecting', { n: (earDetail.match(/try (\d+)/) || [])[1] || 1 }) : undefined} />
+      )}
+
       {/* ONE voice control: the bottom pill (state · language · level · ✕/✓ · mic · END). It owns the jobs of the
           old recorder bar (caption, cancel, confirm, level meter, Esc/Enter). Pages keep --pill-space free under it. */}
       {(() => {
-        const ps = pillStateOf({ sessionState, awaitingHaan: Boolean(pendingProposal), ended: pillEnded }) || (commandOpen ? 'off' : null);
+        const ps = pillStateOf({ sessionState, awaitingHaan: Boolean(pendingProposal), ended: pillEnded }) || (commandOpen || voiceMode === 'gemini_only' ? 'off' : null);
         if (!ps) return null;
         return (
           <div
@@ -2528,7 +2696,9 @@ export const App: React.FC = () => {
               micMuted={micMuted}
               engine={earMode}
               langTag={commandOpen ? formatLangTag(cmdLangs) : undefined}
-              engineLabel={commandOpen ? (earMode === 'browser' ? 'OFFLINE · browser voice' : earMode === 'connecting' ? (earDetail === 'switching' ? 'switching…' : 'connecting…') : undefined) : undefined}
+              engineLabel={voiceMode === 'gemini_only'
+                ? (earMode === 'reconnecting' ? commandText(language, 'reconnecting', { n: (earDetail.match(/try (\d+)/) || [])[1] || 1 }) : earMode === 'connecting' ? (earDetail === 'switching' ? 'switching…' : 'connecting…') : `Gemini · ${liveVoiceName}`)
+                : commandOpen ? (earMode === 'browser' ? 'OFFLINE · browser voice' : earMode === 'connecting' ? (earDetail === 'switching' ? 'switching…' : 'connecting…') : undefined) : undefined}
               micLevelSource={recognizerRef.current}
               onToggleMic={ps === 'off' ? () => { void toggleSessionRef.current(); } : toggleMicMute}
               onEnd={() => { if (sessionActiveRef.current) void toggleSessionRef.current(); }}

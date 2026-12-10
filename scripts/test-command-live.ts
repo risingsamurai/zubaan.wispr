@@ -53,7 +53,7 @@ async function main() {
   const env: NodeJS.ProcessEnv = {
     ...process.env, PORT: String(PORT), ZUBAAN_DATA_DIR: dataDir, AUDIO_DIR: path.join(dataDir, 'audio'), PUBLIC_BASE_URL: '',
     GEMINI_API_KEY: 'mock-key-not-real', GEMINI_API_BASE: `http://localhost:${MOCK_PORT}/v1beta`,
-    GEMINI_LIVE_TOKEN_URL: `http://localhost:${MOCK_PORT}/v1beta/auth_tokens`, GEMINI_BROWSER_LIVE_WS: MOCK_WS, BRAIN_MODE: 'classic',
+    GEMINI_LIVE_TOKEN_URL: `http://localhost:${MOCK_PORT}/v1beta/auth_tokens`, GEMINI_BROWSER_LIVE_WS: MOCK_WS, BRAIN_MODE: 'classic', ZUBAAN_VOICE_MODE: 'hybrid',
   };
   delete env.GROQ_API_KEY;
   const server = spawn(process.execPath, [path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'index.ts'], { cwd: path.join(root, 'server'), env, stdio: 'ignore' });
@@ -125,7 +125,7 @@ async function main() {
     const names = decls.map((x) => x.name);
     check('the token request locked this same setup on the server (mode command)', tokenBodies.some((b) => JSON.stringify(b.bidiGenerateContentSetup?.tools) === JSON.stringify(cmdSetup?.setup.tools)));
     check('tools of Working features: reads, navigation and propose-only writes', ['nav_open', 'order_open', 'read_daily_hisaab', 'read_risk_list', 'order_create', 'order_record_payment', 'dependency_report_delay', 'set_language', 'stop', 'exit_command_center'].every((x) => names.includes(x)), `${names.length} tools`);
-    check('not exposed: customer link, WhatsApp, free button presses, brain mode', !['send_to_customer', 'ui_copy_link', 'ui_open_whatsapp', 'ui_press', 'settings_change_brain_mode'].some((x) => names.includes(x)));
+    check('not exposed: customer link, WhatsApp, brain mode (ui_press is exposed: every control by its id)', names.includes('ui_press') && !['send_to_customer', 'ui_copy_link', 'ui_open_whatsapp', 'settings_change_brain_mode'].some((x) => names.includes(x)));
     check('every tool is BLOCKING (Gemini waits for the real result)', decls.every((x) => x.behavior === 'BLOCKING'));
     check('persona system instruction locked in', /You are Zubaan, a multilingual voice assistant/.test(cmdSetup?.setup.systemInstruction?.parts?.[0]?.text || ''));
     check('session resumption + context compression on; thoughts off', Boolean(cmdSetup?.setup.sessionResumption) && Boolean(cmdSetup?.setup.contextWindowCompression) && cmdSetup?.setup.generationConfig?.thinkingConfig?.includeThoughts === false);

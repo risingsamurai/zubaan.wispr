@@ -12,7 +12,7 @@ export interface LiveVoicePillProps {
   micLevel?: number;
   micMuted?: boolean;
   /** 'live' = Gemini voice, 'browser' = device voice fallback, 'connecting' while Gemini starts. */
-  engine?: 'live' | 'browser' | 'connecting' | 'off';
+  engine?: 'live' | 'browser' | 'connecting' | 'reconnecting' | 'off';
   onToggleMic?: () => void;
   onEnd?: () => void;
   /** Instead of micLevel: a source the pill subscribes to (keeps the parent from re-rendering per frame). */
@@ -97,7 +97,7 @@ export const LiveVoicePill: React.FC<LiveVoicePillProps> = ({ state, micLevel: m
       )}
 
       {engineText && state !== 'ended' && (
-        <span className="font-mono text-xs uppercase tracking-wider text-white/60 whitespace-nowrap hidden sm:inline">{engineText}</span>
+        <span className={`font-mono text-xs uppercase tracking-wider whitespace-nowrap hidden sm:inline ${engine === 'reconnecting' ? 'text-amber-300' : 'text-white/60'}`} data-testid="pill-engine-text">{engineText}</span>
       )}
 
       {(state === 'listening' || state === 'waiting-haan') && onCancel && (

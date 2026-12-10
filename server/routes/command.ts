@@ -13,6 +13,7 @@ import { validatePlan, decideConfirm, isExactConfirmPhrase, classifyReplyOffline
 import { getPendingProposal } from '../assistant.js';
 import { executePlan } from '../brain/executor.js';
 import { classifyConfirmReply } from '../providers/geminiConfirm.js';
+import { voiceMode } from '../voiceMode.js';
 
 export const commandRouter = express.Router();
 export const commandStats = { classifierCalls: 0 };
@@ -27,6 +28,8 @@ commandRouter.post('/command/confirm', async (req, res) => {
   const started = Date.now();
   let out: { label: any; source: string; latency_ms: number; error?: string };
   if (isExactConfirmPhrase(reply)) out = { label: classifyReplyOffline(reply), source: 'exact', latency_ms: 0 };
+  // gemini_only: no text-API call; the code lexicon decides (anything not clear is asked again)
+  else if (voiceMode() === 'gemini_only') out = { label: classifyReplyOffline(reply), source: 'offline', latency_ms: 0 };
   else { commandStats.classifierCalls++; out = await classifyConfirmReply(pending.readback_text, reply); }
   const readbackAt = Date.parse(String(pending.created_at || '')) || started;
   const decision = decideConfirm(out.label, readbackAt, Date.now());

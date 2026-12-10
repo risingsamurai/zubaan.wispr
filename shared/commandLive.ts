@@ -104,7 +104,7 @@ export const COMMAND_LIVE_TOOLS = [
   'read_order_lookup', 'read_balance_summary', 'read_due_this_week', 'read_order_history',
   'read_blocked_orders', 'read_risk_list', 'read_daily_hisaab', 'read_latest_customer_clip',
   'list_slips', 'search_slips', 'open_slip', 'get_slip_summary', 'latest_customer_reply',
-  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice',
+  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice', 'ui_press',
   // writes: they only PROPOSE; the existing "haan" gate saves
   'order_create', 'order_record_payment', 'order_change_date',
   'dependency_add', 'dependency_report_delay', 'spec_create', 'service_add_record',
@@ -127,11 +127,12 @@ export const COMMAND_HIDDEN_TOOLS: Record<string, string> = {
   nav_row: 'Rows are opened with order_open.',
   get_slip: 'Covered by open_slip.',
   dispute_propose: 'Dispute Twin is not ready by voice: this tool only opens the screen and records nothing, so it is not given to Gemini.',
-  ui_press: 'Free button presses are not given to the Live model.',
 };
 
 /** Tools handled in the browser only (no server call, no data change). */
-export const COMMAND_CLIENT_TOOLS = ['open_command_center', 'exit_command_center', 'set_language', 'stop'] as const;
+export const COMMAND_CLIENT_TOOLS = ['open_command_center', 'exit_command_center', 'set_language', 'stop', 'end_session', 'report_owner_reply', 'read_screen'] as const;
+/** Client tools that still run while a write waits for the owner's yes (everything else gets WAITING_FOR_OWNER). */
+export const TOOLS_ALLOWED_WHILE_HOLDING = ['report_owner_reply', 'stop', 'end_session', 'read_screen'] as const;
 export type CommandClientTool = (typeof COMMAND_CLIENT_TOOLS)[number];
 
 export function isCommandClientTool(name: string): name is CommandClientTool {
@@ -168,6 +169,21 @@ export function commandToolDeclarations(): LiveDeclaration[] {
       },
     },
     { name: 'stop', description: 'Stop speaking at once (the owner said ruko / stop / bas). [runs now]', behavior: 'BLOCKING' },
+    { name: 'end_session', description: 'End the voice session and close the mic (the owner said "bas, band karo", "stop listening"). [runs now]', behavior: 'BLOCKING' },
+    {
+      name: 'report_owner_reply',
+      description: 'A write is waiting for the owner\'s yes and the owner just answered the read-back. Report what they meant; the app checks their exact words itself and saves only on a clear yes. Never call it for anything else. [runs now]',
+      behavior: 'BLOCKING',
+      parameters: {
+        type: 'OBJECT',
+        properties: {
+          intent: { type: 'STRING', enum: ['yes', 'no', 'change', 'unclear'], description: 'yes = save it, no = cancel, change = a value is corrected, unclear = anything else' },
+          reply: { type: 'STRING', description: 'The owner\'s words, exactly as heard' },
+        },
+        required: ['intent'],
+      },
+    },
+    { name: 'read_screen', description: 'Read what the current screen shows (titles, rows, totals) as text, to answer a question about it. Numbers in it come from the app. [runs now]', behavior: 'BLOCKING' },
   ];
   return [...fromRegistry, ...client];
 }

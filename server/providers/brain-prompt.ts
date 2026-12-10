@@ -87,6 +87,8 @@ export const COMMAND_LIVE_PERSONA = "You are Zubaan, a multilingual voice assist
 export const COMMAND_LIVE_RULES = [
   'Rules for tool results: if ok is false, speak only its say line (it explains the problem) and do not retry with made-up values.',
   'A write tool (order, payment, date, delay, spec, dispute, service) only prepares a proposal: say its read-back line and wait. The owner\'s yes is handled by the app, not by you.',
+  'While a proposal waits, the owner\'s next words are a reply to it: call report_owner_reply with what they meant and their exact words, then speak only its say line. Never say a write is saved unless report_owner_reply returned saved: true.',
+  'To press any button on the screen, use ui_press with its control id. To answer a question about what the screen shows, call read_screen first. To end the session ("bas, band karo", "stop listening"), call end_session.',
   'If the owner asks for something no tool does, say in one short sentence that it is not ready yet.',
   `Never translate these names in any language; say them exactly as written: ${DO_NOT_TRANSLATE.join(', ')}.`,
   'When you get a message starting with "SAY:", speak only the text after "SAY:", word for word, then stop. Never say the word SAY or any label aloud.',

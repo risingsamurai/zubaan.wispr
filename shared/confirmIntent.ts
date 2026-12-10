@@ -40,10 +40,10 @@ export const NO_PHRASES = [
 export const MULTI_YES: Record<string, string[]> = {
   bn: ['হ্যাঁ', 'হ্যা', 'হাঁ', 'ঠিক আছে', 'ঠিক', 'আচ্ছা', 'হ্যাঁ ঠিক আছে', 'করে দাও'],
   mr: ['हो', 'होय', 'बरोबर', 'ठीक आहे', 'हो बरोबर', 'चालेल', 'कर', 'हो कर'],
-  te: ['అవును', 'సరే', 'ఔను', 'అవును సరే', 'సరిగ్గా ఉంది', 'చేయండి'],
-  ta: ['ஆமா', 'ஆமாம்', 'சரி', 'ஆமாம் சரி', 'சரியா இருக்கு', 'செய்யுங்க'],
+  te: ['అవును', 'హా', 'సరే', 'ఔను', 'అవును సరే', 'సరిగ్గా ఉంది', 'చేయండి'],
+  ta: ['ஆமா', 'ஆம்', 'ஆமாம்', 'சரி', 'ஆமாம் சரி', 'சரியா இருக்கு', 'செய்யுங்க'],
   gu: ['હા', 'હાં', 'બરાબર', 'ઠીક છે', 'હા બરાબર', 'કરી દો'],
-  kn: ['ಹೌದು', 'ಸರಿ', 'ಆಯ್ತು', 'ಹೌದು ಸರಿ', 'ಮಾಡಿ', 'ಓಕೆ'],
+  kn: ['ಹೌದು', 'ಹೂಂ', 'ಸರಿ', 'ಆಯ್ತು', 'ಹೌದು ಸರಿ', 'ಮಾಡಿ', 'ಓಕೆ'],
   ml: ['അതെ', 'ശരി', 'ഉവ്വ്', 'അതെ ശരി', 'ചെയ്യൂ'],
   or: ['ହଁ', 'ହଁ ଠିକ ଅଛି', 'ଠିକ ଅଛି', 'ଠିକ୍', 'କରିଦିଅ'],
   pa: ['ਹਾਂ', 'ਹਾਂਜੀ', 'ਠੀਕ ਹੈ', 'ਹਾਂ ਠੀਕ ਹੈ', 'ਕਰ ਦਿਓ', 'ਸਹੀ ਹੈ'],
@@ -145,4 +145,55 @@ export function decideConfirm(label: ConfirmLabel, readbackAt: number, now: numb
 export function isExactConfirmPhrase(text: string): boolean {
   const t = normaliseReply(text);
   return YES_SET.has(t) || NO_SET.has(t);
+}
+
+// ── Gemini-only confirmation (Live tool report_owner_reply; no text-API call) ──
+/** Extra short yes words heard in Live transcripts (romanised or native), added to every language's list. */
+const LIVE_EXTRA_YES: string[] = [];
+const ALL_YES = [...new Set([...YES_PHRASES, ...Object.values(MULTI_YES).flat(), ...LIVE_EXTRA_YES])].map((w) => normaliseReply(w)).filter(Boolean);
+
+/** Does the reply contain a yes phrase from the code-side list (every enabled language), as whole words? */
+export function containsYesPhrase(text: string): boolean {
+  const t = ` ${normaliseReply(text)} `;
+  if (!t.trim()) return false;
+  return ALL_YES.some((w) => t.includes(` ${w} `));
+}
+
+export interface LiveOwnerReplyInput {
+  /** What Gemini reported (report_owner_reply intent). Advisory only: code decides. */
+  intent: string;
+  /** A write proposal is waiting. */
+  pending: boolean;
+  /** When the read-back of that proposal finished being spoken (ms), or null if it was never spoken. */
+  readbackSpokenAt: number | null;
+  /** The reply text Gemini passed (or the latest transcript when it passed none). */
+  reply: string;
+  /** The latest owner input transcription from Live for this turn. */
+  latestTranscript: string;
+  now?: number;
+}
+export type LiveOwnerDecision = ConfirmDecision | { action: 'ignore'; reason: 'no_pending' | 'silence' };
+
+/**
+ * Gemini-only confirmation gate. A yes is accepted ONLY when: a proposal is pending, its read-back was spoken, the
+ * reply is the latest owner transcription, it came within 30 s of the read-back, Gemini reported yes, AND the
+ * transcription has a yes phrase from the code list. Everything else that is not a clear no/change is asked again.
+ */
+export function decideLiveOwnerReply(o: LiveOwnerReplyInput): LiveOwnerDecision {
+  const now = o.now ?? Date.now();
+  if (!o.pending) return { action: 'ignore', reason: 'no_pending' };
+  const heard = normaliseReply(o.latestTranscript);
+  if (!heard) return { action: 'ignore', reason: 'silence' };
+  const reply = normaliseReply(o.reply || o.latestTranscript);
+  // the reply must be the owner's latest words, not something Gemini made up or an older turn
+  if (reply !== heard && !heard.includes(reply)) return { action: 'ask_again', reason: 'unclear' };
+  const label = classifyReplyOffline(o.latestTranscript);
+  if (label.intent === 'change' && label.change_text) return { action: 'change', text: label.change_text };
+  if (label.intent === 'no') return { action: 'reject' };
+  if (o.intent === 'yes' && label.intent === 'yes' && containsYesPhrase(o.latestTranscript)) {
+    if (o.readbackSpokenAt == null) return { action: 'ask_again', reason: 'unclear' };
+    if (now - o.readbackSpokenAt > CONFIRM_WINDOW_MS) return { action: 'ask_again', reason: 'too_late' };
+    return { action: 'confirm' };
+  }
+  return { action: 'ask_again', reason: label.intent === 'yes' ? 'low_confidence' : 'unclear' };
 }

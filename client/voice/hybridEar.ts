@@ -8,7 +8,11 @@ import { LiveVoiceEngine, type CommandModeHooks } from './liveVoice.js';
 
 export interface CommandEarConfig { input: string; reply: string; hooks: CommandModeHooks }
 
-export type EarMode = 'off' | 'connecting' | 'live' | 'browser';
+export type EarMode = 'off' | 'connecting' | 'live' | 'browser' | 'reconnecting';
+/** Gemini-only mode: reconnect delays after a drop (then every 5 s), and when the red banner shows. */
+export const RECONNECT_DELAYS_MS = [500, 1000, 2000, 4000];
+export const RECONNECT_EVERY_MS = 5000;
+export const DOWN_BANNER_AFTER_MS = 30_000;
 /** Gemini Live must be connected within this time, else the browser voice is used (shown as OFFLINE). */
 export const LIVE_CONNECT_DEADLINE_MS = 5000;
 
@@ -17,6 +21,8 @@ export interface HybridEarCallbacks extends RecognizerCallbacks {
   onMicLevel?: (level: number) => void;
   /** A finished utterance that was not run (e.g. transcribed in another language's script). */
   onUnclear?: (heard: string, code: string) => void;
+  /** Gemini-only: Gemini has been gone for 30 s (true) or is back (false). */
+  onDown?: (down: boolean) => void;
 }
 
 export class HybridEar {
@@ -31,6 +37,15 @@ export class HybridEar {
   /** Command Center: Gemini operates the app through tools (null = the normal ear-and-mouth session). */
   private command: CommandEarConfig | null = null;
   private resumeTries = 0;
+  /** gemini_only: never the browser recognizer or voice; a drop reconnects with backoff (server ZUBAAN_VOICE_MODE). */
+  private geminiOnly = false;
+  private reconnectTry = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private downSince = 0;
+  private downTimer: ReturnType<typeof setTimeout> | null = null;
+  private isDown = false;
+  /** Command config used in gemini_only on every page (the Live session operates the whole site). */
+  private appCommand: CommandEarConfig | null = null;
 
   private levelSubs = new Set<(level: number) => void>();
 
@@ -65,6 +80,7 @@ export class HybridEar {
       onClosed: (reason) => {
         if (!this.active) return;
         // Command Center: one quick resume with the session handle before giving up on Gemini.
+        if (this.geminiOnly) { this.scheduleReconnect(`LIVE_DROPPED (${reason})`); return; }
         if (this.command && this.live.resumeHandle && this.resumeTries < 1) { this.resumeTries++; void this.connectFor(this.lang, true); return; }
         this.fallback(`LIVE_DROPPED (${reason})`);
       },
@@ -75,13 +91,63 @@ export class HybridEar {
 
   public getMode() { return this.mode; }
 
+  /** Set once from the server's voice_mode. In gemini_only the Live session runs in tool mode on every page. */
+  public setGeminiOnly(on: boolean, appCommand: CommandEarConfig | null) {
+    this.geminiOnly = on;
+    this.appCommand = on ? appCommand : null;
+    if (on && !this.command && appCommand) this.command = appCommand;
+  }
+  public isGeminiOnly() { return this.geminiOnly; }
+  public getReconnectTry() { return this.reconnectTry; }
+
+  private clearReconnect() {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    if (this.downTimer) clearTimeout(this.downTimer);
+    this.reconnectTimer = null;
+    this.downTimer = null;
+  }
+
+  private setDown(d: boolean) {
+    if (this.isDown === d) return;
+    this.isDown = d;
+    this.cb.onDown?.(d);
+  }
+
+  /** Gemini-only: a drop or a failed connect. Backoff 0.5 s, 1 s, 2 s, 4 s, then every 5 s, each with a fresh token,
+   *  resuming the session. After 30 s the red banner. Never the browser voice. */
+  private scheduleReconnect(why: string) {
+    if (!this.active) return;
+    this.live.disconnect();
+    if (!this.downSince) this.downSince = Date.now();
+    if (!this.downTimer && !this.isDown) {
+      const left = Math.max(0, DOWN_BANNER_AFTER_MS - (Date.now() - this.downSince));
+      this.downTimer = setTimeout(() => { this.downTimer = null; if (this.active && this.mode !== 'live') this.setDown(true); }, left);
+    }
+    const delay = RECONNECT_DELAYS_MS[this.reconnectTry] ?? RECONNECT_EVERY_MS;
+    this.reconnectTry++;
+    this.setMode('reconnecting', `try ${this.reconnectTry} · ${why}`);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; if (this.active) void this.connectFor(this.lang, !!this.live.resumeHandle); }, delay);
+  }
+
   /**
    * Enter / leave the Command Center's Live mode. Reconnects the one Live session (the setup, its tools and
    * languages are locked per token). Language switches reuse the resumption handle so the context carries over.
    */
   public setCommand(cfg: CommandEarConfig | null, opts: { resume?: boolean } = {}) {
     const wasCommand = !!this.command;
+    // gemini_only: leaving the Command Center keeps the same tool session (it runs on every page)
+    if (!cfg && this.geminiOnly && this.appCommand) {
+      if (this.command === this.appCommand) return;
+      this.command = this.appCommand;
+      return; // same session, same tools: no reconnect needed
+    }
+    if (cfg && this.geminiOnly && wasCommand && !opts.resume && cfg.input === this.command?.input && cfg.reply === this.command?.reply) {
+      this.command = cfg;
+      return; // already the app-wide tool session: the Command Center is the big view of it
+    }
     this.command = cfg;
+    if (cfg && this.geminiOnly) this.appCommand = cfg;
     this.resumeTries = 0;
     if (!this.active) return;
     if (!cfg && !wasCommand) return;
@@ -107,13 +173,14 @@ export class HybridEar {
     const seq = ++this.connectSeq;
     const cmd = this.command;
     const liveLang = cmd ? (liveCmdLang(cmd.input) ? (liveLanguageCode(lang) || 'hi-IN') : null) : liveLanguageCode(lang);
+    if (!liveLang && this.geminiOnly) { this.scheduleReconnect('LIVE_LANG_UNSUPPORTED'); return this.mode; }
     if (!liveLang) {
       this.live.disconnect();
       this.useBrowser(lang, 'LIVE_LANG_UNSUPPORTED');
       return this.mode;
     }
-    this.robust.abort(false);
-    this.setMode('connecting', resume ? 'switching' : undefined);
+    if (!this.geminiOnly) this.robust.abort(false);
+    if (this.mode !== 'reconnecting') this.setMode('connecting', resume ? 'switching' : undefined);
     // Never stuck on "connecting"/"switching": Gemini connected within 5 s, or the browser voice takes over.
     let timedOut = false;
     const ok = await Promise.race([
@@ -126,13 +193,19 @@ export class HybridEar {
     }
     if (timedOut) {
       this.live.disconnect();
+      if (this.geminiOnly) { this.scheduleReconnect('LIVE_CONNECT_TIMEOUT'); return this.mode; }
       this.useBrowser(lang, 'LIVE_CONNECT_TIMEOUT');
       return this.mode;
     }
     if (!ok) {
+      if (this.geminiOnly) { this.scheduleReconnect(this.live.lastError || 'LIVE_FAILED'); return this.mode; }
       this.useBrowser(lang, this.live.lastError || 'LIVE_FAILED');
       return this.mode;
     }
+    this.reconnectTry = 0;
+    this.downSince = 0;
+    this.clearReconnect();
+    this.setDown(false);
     this.live.setMuted(this.muted);
     this.resumeTries = 0;
     this.setMode('live', `${this.live.model} · ${this.live.voice}${cmd ? ` · ${cmd.input.toUpperCase()} → ${cmd.reply.toUpperCase()}` : ''}`);
@@ -141,6 +214,7 @@ export class HybridEar {
   }
 
   private useBrowser(lang: string, why: string) {
+    if (this.geminiOnly) { this.scheduleReconnect(why); return; } // never the browser voice in gemini_only
     this.setMode('browser', why);
     if (this.active && !this.muted) this.robust.start(lang);
   }
@@ -161,12 +235,12 @@ export class HybridEar {
   public start(lang = this.lang) {
     this.active = true;
     if (lang !== this.lang) { this.setLanguage(lang); return; }
-    if (this.mode === 'live' || this.mode === 'connecting') {
+    if (this.mode === 'live' || this.mode === 'connecting' || this.mode === 'reconnecting') {
       this.cb.onStateChange?.('listening');
       return;
     }
     if (this.mode === 'off') { void this.startSession(lang); return; }
-    if (!this.muted) this.robust.start(lang);
+    if (!this.muted && !this.geminiOnly) this.robust.start(lang);
   }
 
   public setLanguage(lang: string) {
@@ -189,6 +263,10 @@ export class HybridEar {
   public stop(reason = 'Session ended') {
     this.active = false;
     this.connectSeq++;
+    this.clearReconnect();
+    this.reconnectTry = 0;
+    this.downSince = 0;
+    this.setDown(false);
     this.live.disconnect();
     this.setMode('off');
     this.robust.stop(reason); // fires onSessionEnded
@@ -199,10 +277,11 @@ export class HybridEar {
     if (!temporary) {
       this.active = false;
       this.connectSeq++;
+      this.clearReconnect();
       this.live.disconnect();
       this.setMode('off');
     }
-    if (this.mode !== 'live') this.robust.abort(temporary);
+    if (this.mode !== 'live' && !this.geminiOnly) this.robust.abort(temporary);
   }
 
   public setMuted(m: boolean) {

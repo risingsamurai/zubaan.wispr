@@ -10,6 +10,9 @@ import {
   getAllGlobalActions,
   SCREEN_ACTIONS,
   MODULE_REGISTRY,
+  liveToolPath,
+  liveToolExclusion,
+  commandToolDeclarations,
 } from '../shared/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -258,6 +261,28 @@ console.log(`COVERED BY VOICE ACTIONS : ${coveredCount}`);
 console.log(`UNCOVERED (MISSING ID)   : ${uncoveredCount}`);
 console.log(`UNREGISTERED ACTION IDS  : ${unregisteredCount}`);
 console.log('='.repeat(105));
+
+// 5. Gemini Live: every covered control must be reachable by a Live tool (or be on the short, explained exclusion list).
+const liveTools = new Set([...commandToolDeclarations().map((d) => d.name), 'owner_speech']);
+const noPath: string[] = [];
+const excluded = new Map<string, string>();
+const pathCount = new Map<string, number>();
+for (const el of elements) {
+  if (el.status !== 'COVERED' || !el.matchedActionId) continue;
+  const a = actionRegistry.getAll().find((x) => x.id === el.matchedActionId);
+  if (!a) continue;
+  const why = liveToolExclusion(a.id);
+  if (why) { excluded.set(a.id, why); continue; }
+  const tool = liveToolPath(a);
+  if (!tool || !liveTools.has(tool)) noPath.push(`${el.dataVoiceId} (${a.id}) → ${tool || 'no tool'}${tool && !liveTools.has(tool) ? ' (not a Live tool)' : ''}`);
+  else pathCount.set(tool, (pathCount.get(tool) || 0) + 1);
+}
+console.log(`GEMINI LIVE TOOL PATHS    : ${[...pathCount.values()].reduce((a, b) => a + b, 0)} controls via ${[...pathCount.entries()].map(([t, n]) => `${t}×${n}`).join(', ')}`);
+console.log(`EXCLUDED (tap only)       : ${excluded.size} — ${[...excluded.entries()].map(([id, w]) => `${id}: ${w}`).join(' | ')}`);
+if (noPath.length) {
+  console.error(`\x1b[31mLIVE TOOL PATH AUDIT FAILED: ${noPath.length} control(s) have no Gemini Live tool path:\n  ${noPath.join('\n  ')}\x1b[0m`);
+  process.exit(1);
+}
 
 if (uncoveredCount > 0 || unregisteredCount > 0) {
   console.error('\x1b[31mVOICE COVERAGE AUDIT FAILED: Every interactive element must map to a registered voice action.\x1b[0m');
