@@ -49,41 +49,43 @@ const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y)
     const errors: string[] = [];
     page.on('pageerror', (e: Error) => errors.push(red(`pageerror ${e.message}`)));
     page.on('console', (m: any) => { if (m.type() === 'error') errors.push(red(`console ${m.text()}`).slice(0, 200)); });
-    let sentAt = 0; let firstTool: number | null = null; let firstAudio: number | null = null; let turnDone = false; const toolNames: string[] = []; let liveSockets = 0;
+    let sentAt = 0; let firstTool: number | null = null; let firstAudio: number | null = null; let turnDone = false; const toolNames: string[] = []; const responses: string[] = []; let heardBack = ''; let liveSockets = 0; let setupDone = 0;
     page.on('websocket', (ws: any) => {
       if (!/generativelanguage|BidiGenerateContent/i.test(ws.url())) return;
       liveSockets++;
       ws.on('framereceived', (f: any) => {
         const s = typeof f.payload === 'string' ? f.payload : Buffer.from(f.payload).toString();
+        if (s.includes('setupComplete')) setupDone++;
         if (!sentAt) return;
         if (s.includes('toolCall') && !s.includes('toolCallCancellation')) {
-          try { const m = JSON.parse(s); for (const c of m.toolCall?.functionCalls || []) toolNames.push(c.name); } catch { /* */ }
+          try { const m = JSON.parse(s); for (const c of m.toolCall?.functionCalls || []) { toolNames.push(c.name); if (c.name === "report_owner_reply") responses.push("CALL " + JSON.stringify(c.args)); } } catch { /* */ }
           if (firstTool == null) firstTool = Date.now() - sentAt;
         }
         if (firstAudio == null && s.includes('inlineData') && s.includes('audio/pcm')) firstAudio = Date.now() - sentAt;
         if (s.includes('"turnComplete":true') || s.includes('"turnComplete": true')) turnDone = true;
       });
-      ws.on('framesent', (f: any) => { const s = typeof f.payload === 'string' ? f.payload : ''; if (s.includes('clientContent') && !sentAt) sentAt = Date.now(); });
+      ws.on('framesent', (f: any) => { const s = typeof f.payload === 'string' ? f.payload : ''; if (s.includes('clientContent') && !sentAt) sentAt = Date.now(); if (s.includes('toolResponse')) { try { for (const r of JSON.parse(s).toolResponse.functionResponses) responses.push(`${r.name}: ${JSON.stringify({ ok: r.response?.ok, say: String(r.response?.say || '').slice(0, 90), data: r.response?.data?.saved != null ? r.response.data : undefined, error: r.response?.error })}`); } catch { /* */ } } });
       ws.on('close', () => errors.push('live socket closed'));
     });
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    await sleep(1500); // the app has read /api/config (voice mode) and armed the pre-warm
     const tOpen = Date.now();
     await page.mouse.click(683, 300); // first click pre-warms the Live session
-    let label = '';
-    for (let i = 0; i < 150; i++) { label = await page.evaluate(`document.querySelector('[data-testid="pill-engine-text"]')?.textContent || ''`); if (label === 'Gemini · Aoede') break; await sleep(100); }
-    out.click_to_connected_ms = Date.now() - tOpen; out.pill = label;
+    for (let i = 0; i < 200 && !setupDone; i++) await sleep(50);
+    const label = await page.evaluate(`document.querySelector('[data-testid="pill-engine-text"]')?.textContent || ''`);
+    out.click_to_connected_ms = setupDone ? Date.now() - tOpen : null; out.pill = label;
     await sleep(800);
     const turn = async (lang: string, text: string, kind: string) => {
-      sentAt = 0; firstTool = null; firstAudio = null; turnDone = false; toolNames.length = 0;
+      sentAt = 0; firstTool = null; firstAudio = null; turnDone = false; toolNames.length = 0; responses.length = 0;
       await page.evaluate(`window.dispatchEvent(new CustomEvent('zubaan:command-say', { detail: { text: ${JSON.stringify(text)} } }))`);
       for (let i = 0; i < 200 && !turnDone; i++) await sleep(100);
       await sleep(1800); // her audio plays out (the read-back counts as spoken when her turn ends)
       const screen = await page.evaluate(`document.documentElement.dataset.screen || ''`);
-      const row = { kind, lang, text, via_gemini: firstTool != null, tools: [...toolNames], tool_ms: firstTool, audio_ms: firstAudio, screen };
+      const row = { kind, lang, text, via_gemini: firstTool != null, tools: [...toolNames], tool_ms: firstTool, audio_ms: firstAudio, screen, responses: kind === 'read' ? undefined : [...responses] };
       out.turns.push(row);
       return row;
     };
-    for (const [lang, text] of READS) await turn(lang, text, 'read');
+    if (!process.env.WRITES_ONLY) for (const [lang, text] of READS) await turn(lang, text, 'read');
     // two writes: propose, then the owner's "haan"; the server balance says whether it saved
     const bal = async (id: number) => Number((await (await fetch(`${BASE}/api/commitments/${id}`)).json())?.balance);
     out.writes = [];
@@ -103,7 +105,7 @@ const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y)
     out.first_audio_p50_ms = pct(ams, 0.5); out.first_audio_p90_ms = pct(ams, 0.9);
     out.pages = [...new Set(out.turns.map((t: any) => t.screen))];
     out.browser_voice = await page.evaluate(`({ tts: window.__browserTts, stt: window.__browserStt })`);
-    out.live_sockets_opened = liveSockets;
+    out.live_sockets_opened = liveSockets; out.turn_log = await page.evaluate('window.__zubaanTurnLog || []'); out.rb_reset = await page.evaluate('window.__zubaanRbReset || []'); out.gate_log = await page.evaluate('window.__zubaanGateLog || []'); out.mounts = await page.evaluate('window.__zubaanMounts || []'); out.rb_sets = await page.evaluate('window.__rbSets || []');
     out.errors = [...new Set(errors)];
     out.server_log = serverLog.join('').split(/\r?\n/).filter((l) => /error|429|503/i.test(l)).map(red).slice(0, 10);
   } catch (e) { out.fatal = red(String((e as Error)?.stack || e)); }

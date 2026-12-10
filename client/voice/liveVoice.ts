@@ -31,7 +31,8 @@ export interface CommandModeHooks {
   /** The server will close this connection soon (goAway): reconnect with the resumption handle. */
   onGoAway?: () => void;
   /** A Live turn ended: what she said, whether a guard cut it, and the code-made lines of the turn. */
-  onTurnDone?: (t: { spoken: string; flagged: boolean; lines: string[] }) => void;
+  /** played = audio chunks of hers that played this turn (her output transcript can arrive after turnComplete) */
+  onTurnDone?: (t: { spoken: string; flagged: boolean; lines: string[]; played?: number }) => void;
 }
 
 export interface LiveEngineEvents {
@@ -113,9 +114,12 @@ export class LiveVoiceEngine {
   /** Latest session-resumption handle (valid 2 h after the session ends, per the Live docs). */
   public resumeHandle: string | null = null;
   /** The owner's words in the current Live turn (input transcription), for the confirmation gate. */
-  public currentHeard() { return this.turn.heard.trim(); }
+  /** the owner's latest words (typed or transcribed): kept 30 s, not cleared when Gemini ends a turn, so a reply
+   *  reported a moment after her turnComplete is still checked against what the owner really said */
+  private lastOwner = { text: '', at: 0 };
+  public currentHeard() { return this.turn.heard.trim() || (Date.now() - this.lastOwner.at < 30_000 ? this.lastOwner.text : ''); }
   private cmd: CommandModeHooks | null = null;
-  private turn = { heard: '', spoken: '', barge: '', lines: [] as string[], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[] };
+  private turn = { heard: '', spoken: '', barge: '', lines: [] as string[], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[], holdingAtStart: null as boolean | null, played: 0 };
   private toolChain: Promise<void> = Promise.resolve();
   /** tools declared NON_BLOCKING in this session's setup (their response gets scheduling WHEN_IDLE) */
   private nonBlocking = new Set<string>();
@@ -290,6 +294,8 @@ export class LiveVoiceEngine {
     this.stopPlayback();
     this.resetTurn();
     this.turn.heard = t;
+    this.turn.holdingAtStart = this.cmd?.isHolding() ?? false;
+    this.lastOwner = { text: t, at: Date.now() };
     this.turn.ownerSpoke = true;
     this.cmd.onOwnerLine?.(t, false);
     this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } });
@@ -348,7 +354,7 @@ export class LiveVoiceEngine {
   }
 
   private resetTurn() {
-    this.turn = { heard: '', spoken: '', barge: '', lines: [], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[] };
+    this.turn = { heard: '', spoken: '', barge: '', lines: [], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[], holdingAtStart: null as boolean | null, played: 0 };
   }
 
   private onCommandMessage(m: any) {
@@ -402,9 +408,11 @@ export class LiveVoiceEngine {
       if (overSpeech) this.turn.barge += piece;
       // A line the app asked for that has not started yet is dropped: the owner has moved on.
       if (this.say && !this.say.started) this.finishSay({ interrupted: true });
+      if (this.turn.holdingAtStart == null) this.turn.holdingAtStart = hooks.isHolding();
       this.turn.heard += piece;
       this.turn.ownerSpoke = true;
       const heard = this.turn.heard.trim();
+      this.lastOwner = { text: heard, at: Date.now() };
       hooks.onOwnerLine?.(heard, false);
       // "ruko" / "stop": cut the audio here, without waiting for Gemini (target < 100 ms).
       if (isStopWords(heard) || (this.turn.barge && isStopWords(this.turn.barge))) {
@@ -418,7 +426,7 @@ export class LiveVoiceEngine {
     const audio = liveAudioParts(sc);
     if (audio.length) {
       // Never speak first: model audio plays only in a turn the owner started (or a line the app asked for).
-      if (this.say || (!this.turn.suppressed && this.turn.ownerSpoke)) for (const b64 of audio) this.playCommand(b64);
+      if (this.say || (!this.turn.suppressed && this.turn.ownerSpoke)) { for (const b64 of audio) this.playCommand(b64); if (!this.say) this.turn.played += audio.length; }
       else this.droppedChunks += audio.length;
     }
     if (sc.outputTranscription?.text) {
@@ -464,12 +472,14 @@ export class LiveVoiceEngine {
         }
         if (t.langWrong) { hooks.onWrongLanguage?.([...t.lines], t.spoken); if (t.lines.length) hooks.onModelLine?.(t.lines.join(' '), true); }
         else if (t.spoken.trim()) hooks.onModelLine?.(t.spoken.trim(), true);
-        hooks.onTurnDone?.({ spoken: t.spoken, flagged: t.flagged || t.suppressed, lines: [...t.lines] });
+        hooks.onTurnDone?.({ spoken: t.spoken, flagged: t.flagged || t.suppressed, lines: [...t.lines], played: t.played });
         const heard = t.heard.trim();
         if (heard) {
           hooks.onOwnerLine?.(heard, true);
           // The app's own paths: a reply to a pending write, a turn Gemini did not act on, or speech in another script.
-          if ((hooks.isHolding() && !t.replyReported) || !t.tools) {
+          // a reply to a waiting write only if the write was already waiting when the owner began (the command that
+          // CREATED the proposal is never read as its own reply)
+          if ((t.holdingAtStart && hooks.isHolding() && !t.replyReported) || !t.tools) {
             if (this.input && !this.fitsUnderstood(heard)) hooks.onWrongScript?.(heard);
             else this.events.onFinal?.(heard);
           }

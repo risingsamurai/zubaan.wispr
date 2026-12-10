@@ -10,7 +10,7 @@ import { commandLiveSystemText } from './brain-prompt.js';
 import { voiceMode } from '../voiceMode.js';
 
 export const LIVE_TOKEN_URL_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = Math.max(3000, Math.min(20000, Number(process.env.GEMINI_LIVE_TOKEN_TIMEOUT_MS) || 12000)); // auth_tokens took 4.2 s for an empty request on 11 Dec 2026
 
 export type LiveTokenResult =
   | { ok: true; token: string; model: string; voice: string; lang: string; wsUrl: string; setup: ReturnType<typeof buildBrowserLiveSetup> | ReturnType<typeof buildCommandLiveSetup>; expiresAt: string; mode: 'voice' | 'command'; reply?: string }
@@ -74,6 +74,7 @@ export async function mintLiveToken(
     }
     return { ok: true, token, model, voice, lang, wsUrl: env.GEMINI_BROWSER_LIVE_WS || LIVE_CONSTRAINED_WS, setup, expiresAt, mode, ...(cmdReply ? { reply: cmdReply.code } : {}) };
   } catch (e: any) {
+    console.warn('[live-token] fetch failed:', e?.name, e?.cause?.code || '', String(e?.cause?.message || e?.message || '').slice(0, 120));
     return { ok: false, status: 502, code: e?.name === 'AbortError' ? 'LIVE_TOKEN_TIMEOUT' : 'LIVE_TOKEN_NETWORK', message: 'Could not reach Gemini for a voice token.', next_step: 'The browser voice is used for now. Check the internet connection.' };
   } finally {
     clearTimeout(timer);

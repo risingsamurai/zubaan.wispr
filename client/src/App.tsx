@@ -56,6 +56,9 @@ import { Anuvaad, ANUVAAD_EVENT, ANUVAAD_HEARD_EVENT } from '../modules/Anuvaad.
 import { tx, setUiLang } from '@zubaan/shared';
 
 // ── Initialize action registry with all actions ──
+/** One waiting write and its read-back text (the yes window belongs to exactly this). */
+const proposalKey = (p: any): string => (p ? `${p.id}|${p.readback_text || ''}` : '');
+
 function initRegistry() {
   if (actionRegistry.getAll().length > 0) return;
   actionRegistry.registerMany(getAllGlobalActions());
@@ -162,6 +165,7 @@ export const App: React.FC = () => {
   const readbackSpokenAtRef = useRef<number | null>(null);
   // a typed/forwarded line that must take the older code path (e.g. a correction already parsed), not the Live branch
   const bypassLiveBranchRef = useRef(false);
+  const readbackKeyRef = useRef('');
   const applyOwnerDecisionRef = useRef<(d: LiveOwnerDecision) => Promise<CommandToolResult>>(async () => ({ ok: false, say: '' }));
   useEffect(() => {
     if (!geminiPausedUntil) return;
@@ -314,7 +318,7 @@ export const App: React.FC = () => {
     onStopHeard: (ms) => { speakerRef.current?.stop(); emitCommandEvent({ type: 'stopped', ms }); },
     onTurnDone: (t) => {
       // the read-back of a waiting write was spoken in full (not cut by a guard): the 30 s yes window starts now
-      if (pendingProposalRefEarly.current && !t.flagged && t.spoken.trim() && readbackSpokenAtRef.current == null) readbackSpokenAtRef.current = Date.now();
+      if (pendingProposalRefEarly.current && !t.flagged && (t.spoken.trim() || (t.played || 0) > 0) && readbackSpokenAtRef.current == null) { readbackSpokenAtRef.current = Date.now(); readbackKeyRef.current = proposalKey(pendingProposalRefEarly.current); }
     },
     onWrongScript: (heard) => {
       emitCommandEvent({ type: 'unclear', text: heard });
@@ -426,7 +430,7 @@ export const App: React.FC = () => {
     spk.setCallbacks(
       () => setSessionState('SPEAKING'),
       () => {
-        if (geminiOnlyRef.current && pendingProposalRefEarly.current && readbackSpokenAtRef.current == null) readbackSpokenAtRef.current = Date.now();
+        if (geminiOnlyRef.current && pendingProposalRefEarly.current && readbackSpokenAtRef.current == null) { readbackSpokenAtRef.current = Date.now(); readbackKeyRef.current = proposalKey(pendingProposalRefEarly.current); }
         resumeListening();
       },
       (lang, text) => {
@@ -543,7 +547,8 @@ export const App: React.FC = () => {
   }, [voiceMode]);
 
   // A new (or changed) waiting write: its read-back has not been spoken yet
-  useEffect(() => { readbackSpokenAtRef.current = null; }, [pendingProposal?.id, pendingProposal?.readback_text]);
+  // the mark belongs to one proposal and its read-back text: only a different proposal or a changed read-back clears it
+  useEffect(() => { if (proposalKey(pendingProposal) !== readbackKeyRef.current) { readbackSpokenAtRef.current = null; readbackKeyRef.current = ''; } }, [pendingProposal?.id, pendingProposal?.readback_text]);
 
   // Bottom pill: show "ended" for a moment after a session closes (any way it closes).
   const wasSessionActiveRef = useRef(false);
@@ -1343,6 +1348,13 @@ export const App: React.FC = () => {
       if (fromLive) { resumeListening(); return; } // Gemini already answered this turn herself
       // typed text or a suggestion chip: Gemini handles it as the owner's turn
       if (ear?.live.isReady() && ear.live.sendOwnerText(said)) { resumeListening(); return; }
+      // not connected yet (typed before the first click, or reconnecting): open the session and send it once live
+      if (!sessionActiveRef.current && !(window as any).__zubaanNoPrewarm) void toggleSessionRef.current();
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        const e2 = recognizerRef.current;
+        if (e2?.live.isReady() && e2.live.sendOwnerText(said)) { resumeListening(); return; }
+      }
       setNoVoiceBanner({ text: commandText(languageRef.current, 'geminiDown'), lang: commandText(languageRef.current, 'notConnected') });
       setTimeout(() => setNoVoiceBanner(null), 6000);
       return;
@@ -2144,7 +2156,7 @@ export const App: React.FC = () => {
   const applyOwnerDecision = async (d: LiveOwnerDecision): Promise<CommandToolResult> => {
     const L = languageRef.current;
     emitCommandEvent({ type: 'owner-decision', action: d.action, reason: (d as any).reason });
-    if (d.action === 'ignore') return { ok: true, say: '' };
+    if (d.action === 'ignore') return { ok: true, say: '', data: { saved: false, reason: d.reason } };
     if (!pendingProposal) return { ok: false, say: '', error: 'NO_PENDING' };
     if (d.action === 'confirm') { flashVoiceControl('confirm-yes'); return { ok: true, say: await confirmPendingQuiet(), data: { saved: true } }; }
     if (d.action === 'reject') { flashVoiceControl('confirm-no'); return { ok: true, say: await rejectPendingQuiet(), data: { saved: false } }; }
@@ -2153,14 +2165,14 @@ export const App: React.FC = () => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.proposal) return { ok: false, say: commandText(L, 'changeAsk'), error: j.error || `HTTP_${r.status}` };
       setPendingProposal(j.proposal);
-      readbackSpokenAtRef.current = null; // the new read-back must be spoken before a yes counts
+      readbackSpokenAtRef.current = null; readbackKeyRef.current = ''; // the new read-back must be spoken before a yes counts
       emitCommandEvent({ type: 'proposal-updated', proposal: j.proposal, correction: j.correction });
       return { ok: true, say: j.proposal.readback_text, data: { updated: true, field: j.correction?.field } };
     }
     // ask again: the read-back is said again, so the 30 s window restarts once it has been spoken
     if (d.reason === 'too_late') readbackSpokenAtRef.current = null;
     const again = commandText(L, `askAgain_${d.reason}` as any);
-    return { ok: true, say: d.reason === 'too_late' ? `${pendingProposal.readback_text || ''} ${again}`.trim() : again };
+    return { ok: true, say: d.reason === 'too_late' ? `${pendingProposal.readback_text || ''} ${again}`.trim() : again, data: { saved: false, reason: d.reason, readback_spoken: readbackSpokenAtRef.current != null } };
   };
   applyOwnerDecisionRef.current = applyOwnerDecision;
   const rejectProposal = async () => {
