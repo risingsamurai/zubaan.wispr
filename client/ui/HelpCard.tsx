@@ -15,12 +15,13 @@ function wasSeen(screen: string): boolean {
   try { return localStorage.getItem(SEEN_KEY(screen)) === '1'; } catch { return false; }
 }
 
-export const HelpCard: React.FC<{ screen: HelpScreen; language?: string; className?: string }> = ({ screen, language, className = '' }) => {
-  const [open, setOpen] = useState<boolean>(() => !wasSeen(screen));
+export const HelpCard: React.FC<{ screen: HelpScreen; language?: string; className?: string; startClosed?: boolean }> = ({ screen, language, className = '', startClosed = false }) => {
+  // startClosed: the screen has no room for it (Command Center); the "?" chip and "help" still open it
+  const [open, setOpen] = useState<boolean>(() => !startClosed && !wasSeen(screen));
 
   // New screen: open it only if it was never seen before; remember it as seen.
   useEffect(() => {
-    setOpen(!wasSeen(screen));
+    setOpen(!startClosed && !wasSeen(screen));
     try { localStorage.setItem(SEEN_KEY(screen), '1'); } catch { /* private mode */ }
   }, [screen]);
 

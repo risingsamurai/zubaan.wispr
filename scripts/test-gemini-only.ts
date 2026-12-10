@@ -182,6 +182,18 @@ async function main() {
     await until(async () => (await page.evaluate(() => (window as any).__zubaanScreen || document.body.innerText)).toLowerCase().includes('chainmind'), 3000);
     check('ui_press reaches a control by its id (nav.chainmind → ChainMind open)', r6?.response?.ok === true && /chainmind/i.test(await page.evaluate(() => document.body.innerText)) && !/nahi mila/.test(String(r6?.response?.say)), `${pressables.length} data-voice elements on this page; ${JSON.stringify(r6?.response).slice(0, 100)}`);
 
+    // ghost cursor + spotlight: drawn from the real tool step, on every page it acted on
+    const ghosts: Array<{ target: string; page: string; reduced: boolean }> = await page.evaluate('window.__zubaanGhost || []');
+    const ghostPages = [...new Set(ghosts.map((g) => g.page))];
+    check('ghost cursor + spotlight drawn by the tool steps on 3+ pages', ghostPages.length >= 3, `${ghosts.length} glides on ${ghostPages.join(', ')}: ${ghosts.map((g) => g.target).join(', ')}`);
+    check('ghost went to the Home control it pressed (nav-promise-ledger), then to the opened page (ChainMind heading)', ghosts.some((g) => g.target === 'nav-promise-ledger' && g.page === 'home') && ghosts.some((g) => g.page === 'chainmind'));
+    check('spotlight fades after the step', await until(async () => (await page.locator('[data-testid="ghost-spotlight"][data-on="1"]').count()) === 0, 2500));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const idR = call('nav_open', { target: 'promise-ledger' }); await waitResp(idR); turnEnd();
+    const gR: Array<{ reduced: boolean }> = await page.evaluate('window.__zubaanGhost || []');
+    check('prefers-reduced-motion → instant highlight, no glide', gR.length > ghosts.length && gR[gR.length - 1].reduced === true);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
     console.log('\n[4] Confirmation without the text API (the text API answers 429 in this suite)');
     const before = await commitment();
     owner('Ravi ne 300 diye');

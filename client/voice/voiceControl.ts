@@ -1,5 +1,6 @@
 // client/voice/voiceControl.ts — Press Action Registry controls and name screens for spoken acks.
 import { MODULE_REGISTRY, actionRegistry, isPressableAction, type VoiceAction } from '@zubaan/shared';
+import { ghostTo, ghostRelease } from '../ui/ghostCursor.js';
 
 /** Spoken / legacy screen names -> real screen ids. */
 const SCREEN_ALIASES: Record<string, string> = {
@@ -84,13 +85,17 @@ export async function pressControl(actionId: string, timeoutMs = 1500): Promise<
   if (!action || !action.dataVoiceId || !isPressableAction(action)) return false;
   const el = await waitForControl(action.dataVoiceId, timeoutMs);
   if (!el) return false;
+  // the ghost cursor glides to the real control first, then the press happens
+  await ghostTo(el, action.labels.en);
   flashControl(el);
   const tag = el.tagName.toLowerCase();
   if (tag === 'input' || tag === 'select' || tag === 'textarea') {
     el.focus();
+    ghostRelease();
     return true;
   }
   el.click();
+  ghostRelease();
   return true;
 }
 

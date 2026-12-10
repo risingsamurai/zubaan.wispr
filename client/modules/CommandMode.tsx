@@ -25,7 +25,7 @@ export const commandController: {
 } = { handle: null };
 
 type NodeStatus = 'active' | 'ok' | 'wait' | 'fail' | 'skipped';
-interface PlanNode { id: string; kind: 'heard' | 'understood' | 'step' | 'confirm' | 'done'; icon: string; label: string; status: NodeStatus; ms: number | null; detail?: string; tool?: string; args?: Record<string, unknown> }
+interface PlanNode { id: string; kind: 'heard' | 'understood' | 'step' | 'confirm' | 'done'; icon: string; label: string; status: NodeStatus; ms: number | null; detail?: string; tool?: string; args?: Record<string, unknown>; found?: string; startMs?: number }
 type RobotState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'waiting' | 'done' | 'error';
 
 interface Props {
@@ -168,6 +168,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
           addLine('owner', text, String(d.lang || ''));
         }
       } else if (d.type === 'tool-start') {
+        if (['nav_open', 'open_order', 'show_visual'].includes(String(d.name))) setPanelOpen(true);
         const sl = humanStepLabel(String(d.name), d.args || {}, false, language);
         const id = `tool-${++toolSeq.current}`;
         if (heardAt.current && !nodesRef.current.some((x) => x.kind === 'step')) recordLatency('first-step', ms);
@@ -175,7 +176,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
           let next = n.some((x) => x.kind === 'heard') ? n : [{ id: 'heard', kind: 'heard' as const, icon: '👂', label: T('heard'), status: 'ok' as NodeStatus, ms: 0, detail: String(d.heard || '') }, ...n];
           next = next.map((x) => (x.kind === 'heard' && x.status === 'active' ? { ...x, status: 'ok' as NodeStatus, ms } : x));
           if (!next.some((x) => x.kind === 'understood')) next = [...next, { id: 'understood', kind: 'understood' as const, icon: '🧠', label: T('understood'), status: 'ok' as NodeStatus, ms, detail: 'gemini-live tools' }];
-          next = [...next, { id, kind: 'step' as const, icon: sl.icon, label: sl.label, status: 'active' as NodeStatus, ms: null, detail: `${d.name} ${JSON.stringify(d.args || {})}`, tool: String(d.name), args: d.args || {} }];
+          next = [...next, { id, kind: 'step' as const, icon: sl.icon, label: sl.label, status: 'active' as NodeStatus, ms: null, detail: `${d.name} ${JSON.stringify(d.args || {})}`, tool: String(d.name), args: d.args || {}, startMs: ms }];
           // at most 4 step circles (the plan limit): the oldest finished step makes room
           const steps = next.filter((x) => x.kind === 'step');
           if (steps.length > 4) next = next.filter((x) => x.id !== steps[0].id);
@@ -187,7 +188,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
         const st: NodeStatus = d.proposal ? 'wait' : d.ok ? 'ok' : 'fail';
         setN((n) => {
           const last = [...n].reverse().find((x) => x.kind === 'step' && x.status === 'active');
-          return last ? n.map((x) => (x.id === last.id ? { ...x, status: st, ms, label: st === 'ok' && x.tool ? humanStepLabel(x.tool, x.args, true, language).label : x.label, detail: `${x.detail || ''}${d.error ? ` — ${d.error}` : ''}` } : x)) : n;
+          return last ? n.map((x) => (x.id === last.id ? { ...x, status: st, ms, found: d.say ? String(d.say) : x.found, label: st === 'ok' && x.tool ? humanStepLabel(x.tool, x.args, true, language).label : x.label, detail: `${x.detail || ''}${d.error ? ` — ${d.error}` : ''}` } : x)) : n;
         });
         if (d.say) setReply(String(d.say));
         if (!d.ok && !d.proposal && d.error) { finalRef.current = null; setRobot('error'); setNote(String(d.error)); }
@@ -320,14 +321,18 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
   const look: [number, number] = orbit.length && activeIdx >= 0 ? [Math.cos(SLOT[activeIdx]), Math.sin(SLOT[activeIdx])] : [0, 0];
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // desktop: the result panel (about 35%) can be collapsed; the stage then takes the whole width
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [allSteps, setAllSteps] = useState(false);
   // ring size follows the free stage size, so no circle is cut off (desktop, phone, help card open)
   const stageRef = useRef<HTMLElement | null>(null);
   const asideRef = useRef<HTMLElement | null>(null);
-  const [box, setBox] = useState({ rx: 250, ry: 210, scale: 1, small: false });
-  const featurePts = React.useMemo(() => ellipsePoints(COMMAND_FEATURES.length, box.rx, box.ry), [box.rx, box.ry]);
+  const [box, setBox] = useState({ rx: 250, ry: 210, scale: 1, small: false, w: 800, h: 400, robot: 260 });
+  const sideLayout = React.useMemo(() => sideColumns(COMMAND_FEATURES.length, box.w, box.h, box.robot), [box.w, box.h, box.robot]);
+  const featurePts = sideLayout ? sideLayout.pts : ellipsePoints(COMMAND_FEATURES.length, box.rx, box.ry);
   // circle size from the ring length: neighbours never touch (a 45° neighbour needs the chord × 0.7)
   const ringLen = Math.PI * (3 * (box.rx + box.ry) - Math.sqrt((3 * box.rx + box.ry) * (box.rx + 3 * box.ry)));
-  const fSize = Math.max(36, Math.min(88, Math.floor((ringLen / COMMAND_FEATURES.length) * 0.68)));
+  const fSize = sideLayout ? sideLayout.size : Math.max(36, Math.min(88, Math.floor((ringLen / COMMAND_FEATURES.length) * 0.68)));
   const fLabel = fSize >= 64;
   useEffect(() => {
     const el = stageRef.current;
@@ -338,7 +343,13 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
       const half = small ? 34 : 44; // half a circle
       const ry = Math.max(70, Math.min(260, height / 2 - half - 4));
       const rx = Math.max(ry, Math.min(360, width / 2 - half - 4));
-      setBox({ rx, ry, small, scale: Math.max(0.42, Math.min(1, (ry - 20) / 150)) });
+      // the robot: as big as the stage allows (label below it); on a phone, room is kept for the step circles at its sides
+      // room under the robot for its label and the "say haan" chip; on a phone the idle features sit in rows above and below
+      const rowS = phoneRowSize(COMMAND_FEATURES.length, width);
+      const robot = Math.round(Math.max(110, small
+        ? Math.min(height - 84 - 2 * (rowS + 10), width - 2 * (68 + 8) - 8)
+        : Math.min(380, height - 84, width - 2 * 190)));
+      setBox({ rx, ry, small, scale: Math.max(0.42, Math.min(1, (ry - 20) / 150)), w: width, h: height, robot });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -355,14 +366,15 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
       root.style.setProperty('--zc-panel-width', `${Math.round(r.width)}px`);
       root.style.setProperty('--zc-panel-height', `${Math.round(r.height)}px`);
       root.dataset.zcSheet = sheet ? 'open' : 'closed';
+      root.dataset.zcPanel = panelOpen ? 'open' : 'closed';
     };
     place();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
     if (el && ro) ro.observe(el);
     window.addEventListener('resize', place);
     return () => { ro?.disconnect(); window.removeEventListener('resize', place); };
-  }, [sheet]);
-  useEffect(() => () => { delete document.documentElement.dataset.zcSheet; }, []);
+  }, [sheet, panelOpen]);
+  useEffect(() => () => { delete document.documentElement.dataset.zcSheet; delete document.documentElement.dataset.zcPanel; }, []);
   // phone: when a step opens a screen, raise the sheet once so the result is seen (the owner can hide it again)
   const sheetFor = useRef('');
   useEffect(() => {
@@ -395,6 +407,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <button type="button" data-voice="cmd-panel-toggle" data-testid="command-panel-toggle" onClick={() => setPanelOpen((o) => !o)} aria-pressed={panelOpen} className="zc-panel-toggle z-btn z-btn-secondary z-btn-sm">{panelOpen ? (L === 'en' ? 'Hide result ▸' : 'Natija chhupao ▸') : (L === 'en' ? '◂ Show result' : '◂ Natija dikhao')}</button>
           <button type="button" data-voice="cmd-sheet" data-testid="command-sheet-toggle" onClick={() => setSheet((s) => !s)} className="zc-sheet-toggle z-btn z-btn-secondary z-btn-sm">{sheet ? (L === 'en' ? 'Hide screen' : 'Screen chhupao') : (L === 'en' ? 'Show screen' : 'Screen dikhao')}</button>
           <button type="button" data-voice="cmd-transcript-open" data-testid="command-transcript-open" onClick={() => setDrawer(true)} className="z-btn z-btn-ghost z-btn-sm">{T('transcriptBtn')}</button>
           <button type="button" data-voice="cmd-exit" onClick={onExit} className="z-btn z-btn-secondary z-btn-sm">← {T('exit')}</button>
@@ -402,7 +415,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
       </header>
 
       <div className="zc-body flex min-h-0 flex-1">
-        <div className="zc-left flex min-w-0 flex-1 flex-col lg:w-[55%] lg:flex-none">
+        <div className={`zc-left flex min-w-0 flex-1 flex-col ${panelOpen ? 'lg:w-[65%] lg:flex-none' : ''}`}>
           <section ref={stageRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden" data-testid="command-stage">
             {/* idle: every feature as a small circle; the ones that are not ready are greyed with a note */}
             {!orbit.length && COMMAND_FEATURES.map((f, i) => {
@@ -421,7 +434,9 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
             })}
             {/* live plan: at most 4 circles in fixed diagonal slots, a line from the robot to each */}
             {orbit.map((n, i) => {
-              const x = Math.cos(SLOT[i]) * box.rx * 0.9; const y = Math.sin(SLOT[i]) * box.ry * 0.9;
+              const cs = box.small ? 68 : 88;
+              const x = Math.sign(Math.cos(SLOT[i])) * Math.min(box.w / 2 - cs / 2 - 4, box.robot / 2 + cs / 2 + 12);
+              const y = Math.sign(Math.sin(SLOT[i])) * Math.min(box.h / 2 - cs / 2 - 4, Math.max(cs / 2 + 6, box.robot * 0.3));
               return (
                 <React.Fragment key={n.id}>
                   <svg className="pointer-events-none absolute left-1/2 top-1/2 overflow-visible" width="1" height="1"><line x1="0" y1="0" x2={x} y2={y} className={`zc-link zc-${n.status}`} /></svg>
@@ -434,8 +449,8 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
                 </React.Fragment>
               );
             })}
-            <div ref={robotRef} className="relative z-10 flex flex-col items-center" style={{ transform: `scale(${box.scale})` }}>
-              <Robot state={shownRobot} label={T(shownRobot)} look={look} />
+            <div ref={robotRef} className="relative z-10 flex flex-col items-center">
+              <Robot state={shownRobot} label={T(shownRobot)} look={look} size={box.robot} />
               {pendingProposal && <span className="mt-2 rounded-full bg-amber-500/20 px-3 py-1 text-base text-amber-200" data-testid="command-say-haan">{L === 'en' ? 'Say "haan" to save' : '"Haan" boliye to save hoga'}</span>}
               {note && <span className="mt-2 max-w-sm text-center text-sm text-white/60" data-testid="command-note">{note}</span>}
               {langs && earMode !== 'live' && !['hi', 'en', 'kn', 'mr'].includes(langs.reply) && (
@@ -452,23 +467,45 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
             )}
           </section>
 
-          {/* step timeline: every real step with its time since the owner stopped speaking */}
-          {nodes.length > 0 && (
-            <ol className="flex flex-wrap gap-x-3 gap-y-1 border-t border-white/10 px-4 py-2 text-xs md:px-6" data-testid="command-timeline">
-              {nodes.map((n) => (
-                <li key={n.id}>
-                  <button type="button" data-voice="cmd-node" data-testid="cmd-node" data-kind={n.kind} data-status={n.status} onClick={() => setDetail(n)}
-                    className={`zc-tl zc-${n.status} inline-flex items-center gap-1 rounded-full border px-2 py-0.5`}>
-                    <span aria-hidden="true">{n.status === 'ok' ? '✓' : n.status === 'fail' ? '✕' : n.status === 'wait' ? '⏸' : n.status === 'skipped' ? '–' : '…'}</span>
-                    <span>{n.label}</span>
-                    <span className="font-mono text-white/50">{n.ms != null ? `${(n.ms / 1000).toFixed(1)} s` : ''}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
+          {/* "What I'm doing": one card per real step. DOM order stays chronological; CSS order shows the newest first.
+              At most 6 (2 on a phone) are shown; older ones fold into "+N earlier". */}
+          {nodes.length > 0 && (() => {
+            const max = box.small ? 2 : 6;
+            const hidden = allSteps ? 0 : Math.max(0, nodes.length - max);
+            const chip = (st: NodeStatus) => st === 'ok' ? (L === 'en' ? 'done' : 'ho gaya') : st === 'fail' ? (L === 'en' ? 'failed' : 'nahi hua') : st === 'wait' ? (L === 'en' ? 'waiting for haan' : '"haan" ka intezaar') : st === 'skipped' ? (L === 'en' ? 'cancelled' : 'radd') : (L === 'en' ? 'running' : 'chal raha hai');
+            return (
+              <section className="zc-steps border-t border-white/10 px-4 py-2 md:px-6" data-testid="command-steps" aria-label={L === 'en' ? "What I'm doing" : 'Main kya kar rahi hoon'}>
+                <div className="mb-1 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-white/70">{L === 'en' ? "What I'm doing" : 'Main kya kar rahi hoon'}</h2>
+                  {(hidden > 0 || allSteps) && nodes.length > max && (
+                    <button type="button" data-voice="cmd-steps-more" data-testid="command-steps-more" onClick={() => setAllSteps((a) => !a)} className="text-xs text-teal-200 underline">
+                      {allSteps ? (L === 'en' ? 'Show fewer' : 'Kam dikhao') : (L === 'en' ? `+${hidden} earlier` : `+${hidden} pehle ke`)}
+                    </button>
+                  )}
+                </div>
+                <ol className={`zc-step-grid grid gap-2 ${box.small ? 'grid-cols-1' : 'grid-cols-2 xl:grid-cols-3'}`} data-testid="command-timeline">
+                  {nodes.map((n, i) => (
+                    <li key={n.id} style={{ order: nodes.length - i }} className={i < hidden ? 'hidden' : ''}>
+                      <button type="button" data-voice="cmd-node" data-testid="cmd-node" data-kind={n.kind} data-status={n.status} onClick={() => setDetail(n)}
+                        className={`zc-step zc-${n.status} flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left ${n.status === 'skipped' ? 'line-through opacity-60' : ''}`}>
+                        <span className="text-xl leading-none" aria-hidden="true">{n.icon}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{n.label}</span>
+                          {n.found && <code className="mt-0.5 block truncate font-mono text-xs text-teal-100/90" data-testid="cmd-node-found">{n.found}</code>}
+                        </span>
+                        <span className="flex flex-col items-end gap-0.5">
+                          <span className={`zc-chip zc-chip-${n.status} rounded-full px-2 py-0.5 text-[11px]`} data-testid="cmd-node-state">{chip(n.status)}</span>
+                          <span className="font-mono text-[11px] text-white/60">{n.ms != null ? `${((n.startMs != null ? n.ms - n.startMs : n.ms) / 1000).toFixed(1)} s` : '…'}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })()}
 
-          <div className="zc-help px-4 pt-2 md:px-6"><HelpCard screen="command" language={language} /></div>
+          <div className="zc-help px-4 pt-2 md:px-6"><HelpCard screen="command" language={language} startClosed /></div>
 
           {/* caption strip above the pill: the last two lines; the owner muted, Zubaan bright; older lines fade */}
           <div className="zc-caption px-4 pt-2 md:px-6" data-testid="command-caption" aria-live="polite">
@@ -485,8 +522,8 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
               ))}
           </div>
         </div>
-        {/* right panel (55/45): App's own module screen is laid over this box; on a phone it is a bottom sheet */}
-        <aside ref={asideRef} id={panelHostId} className={`zc-aside ${sheet ? 'zc-aside-open' : ''}`} aria-hidden="true" />
+        {/* right panel (65/35, collapsible): App's own module screen is laid over this box; on a phone it is a bottom sheet */}
+        <aside ref={asideRef} id={panelHostId} className={`zc-aside ${sheet ? 'zc-aside-open' : ''} ${panelOpen ? '' : 'zc-aside-closed'}`} aria-hidden="true" />
       </div>
 
       {drawer && (
@@ -512,6 +549,40 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
   );
 };
 
+/** Phone: the idle feature circles in one row above and one below the robot (icons; the name is read by a screen reader). */
+function phoneRowSize(n: number, w: number): number { const perRow = Math.ceil(n / 2); return Math.max(32, Math.min(56, Math.floor((w - 16) / perRow) - 6)); }
+
+/** Idle features beside the big robot: columns on both sides (desktop) or rows above and below (phone). Null = no room. */
+function sideColumns(n: number, w: number, h: number, robot: number): { pts: Array<[number, number]>; size: number } | null {
+  const half = Math.ceil(n / 2);
+  const side = (w - robot) / 2 - 20; // free width on each side of the robot
+  let best: { cols: number; size: number } | null = null;
+  for (let cols = 1; cols <= 3; cols++) {
+    const rows = Math.ceil(half / cols);
+    const size = Math.floor(Math.min(88, (side / cols) * 0.86, (h / rows) * 0.86));
+    if (!best || size > best.size) best = { cols, size };
+  }
+  const pts: Array<[number, number]> = [];
+  if (best && best.size >= 52) {
+    const { cols, size } = best; const rows = Math.ceil(half / cols); const gap = size * 1.14;
+    for (let i = 0; i < n; i++) {
+      const right = i >= half; const k = right ? i - half : i;
+      const r = Math.floor(k / cols); const c = k % cols;
+      const x0 = robot / 2 + 20 + size / 2 + c * gap; // first column hugs the robot
+      pts.push([right ? x0 : -x0, (r - (rows - 1) / 2) * gap]);
+    }
+    return { pts, size };
+  }
+  // phone: one row above the robot, one below its label (the robot box is centred with a ~36 px label under the drawing)
+  const size = phoneRowSize(n, w); const perRow = Math.ceil(n / 2); const gap = size + 6; const cy = -18;
+  const top = cy - robot / 2 - 8 - size / 2; const bottom = cy + robot / 2 + 36 + 8 + size / 2;
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / perRow); const c = i % perRow;
+    pts.push([(c - (perRow - 1) / 2) * gap, row === 0 ? top : bottom]);
+  }
+  return { pts, size };
+}
+
 /** n points on an ellipse at equal arc length (equal angles bunch up at the ends of a flat ellipse); starts at the top. */
 function ellipsePoints(n: number, rx: number, ry: number): Array<[number, number]> {
   const S = 360; const pts: Array<[number, number]> = []; const len: number[] = [0];
@@ -522,9 +593,9 @@ function ellipsePoints(n: number, rx: number, ry: number): Array<[number, number
 }
 
 /** The robot: blinks, its eyes look toward the active step; rings show the state (CSS in index.css, reduced-motion respected). */
-const Robot: React.FC<{ state: RobotState; label: string; look: [number, number] }> = ({ state, label, look }) => (
+const Robot: React.FC<{ state: RobotState; label: string; look: [number, number]; size?: number }> = ({ state, label, look, size = 180 }) => (
   <div className={`zc-robot zc-robot-${state} relative z-10 flex flex-col items-center`} data-testid="command-robot" data-state={state}>
-    <svg viewBox="0 0 120 120" width="180" height="180" aria-hidden="true">
+    <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true">
       <circle className="zc-halo" cx="60" cy="60" r="56" />
       <circle className="zc-ring" cx="60" cy="60" r="50" fill="none" strokeWidth="3" strokeDasharray="40 20" />
       <g className="zc-orbit"><circle cx="60" cy="6" r="4" className="zc-orbit-dot" /></g>
@@ -540,6 +611,6 @@ const Robot: React.FC<{ state: RobotState; label: string; look: [number, number]
         <circle cx="60" cy="19" r="4" className="zc-eye" />
       </g>
     </svg>
-    <span className="mt-1 text-xl font-medium" data-testid="command-robot-label">{label}</span>
+    <span className={`mt-1 font-medium ${size >= 260 ? 'text-2xl' : 'text-xl'}`} data-testid="command-robot-label">{label}</span>
   </div>
 );

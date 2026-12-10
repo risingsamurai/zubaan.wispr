@@ -34,13 +34,30 @@ body {
 }
 
 /* ── Zubaan Command (/command) ─────────────────────────────────────────── */
-/* Command Center 55/45: App's module screen (.zc-panel) is laid exactly over the right column (.zc-aside), whose box
+/* Command Center 65/35 (the result panel can be hidden): App's module screen (.zc-panel) is laid exactly over the right column (.zc-aside), whose box
    CommandMode measures into --zc-panel-*; it stops above the pill. On a phone the column is a bottom sheet. */
 .zc-left { padding-bottom: var(--pill-space, 104px); }
-.zc-aside { display: block; width: 45%; flex: none; border-left: 1px solid var(--z-border, rgba(255,255,255,.1)); }
+.zc-aside { display: block; width: 35%; flex: none; border-left: 1px solid var(--z-border, rgba(255,255,255,.1)); }
 .zc-panel { position: fixed; z-index: 45; top: var(--zc-panel-top, 128px); left: var(--zc-panel-left, 55vw); width: var(--zc-panel-width, 45vw); height: calc(var(--zc-panel-height, 60vh) - var(--pill-space, 104px)); overflow: auto; background: var(--z-bg, #0B0F14); }
 .zc-root .zc-sheet-toggle { display: none; }
+@media (min-width: 1024px) {
+  .zc-aside.zc-aside-closed { display: none; }
+  html[data-zc-panel="closed"] .zc-panel { display: none; }
+}
+.zc-step { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.04); transition: background-color .25s, border-color .25s; }
+.zc-step.zc-active { border-color: rgba(45,212,191,.6); background: rgba(45,212,191,.08); }
+.zc-step.zc-ok { border-color: rgba(45,212,191,.3); }
+.zc-step.zc-fail { border-color: rgba(248,113,113,.6); background: rgba(248,113,113,.08); }
+.zc-step.zc-wait { border-color: rgba(251,191,36,.7); background: rgba(251,191,36,.08); }
+.zc-chip { background: rgba(255,255,255,.1); color: #e5e7eb; }
+.zc-chip-ok { background: rgba(45,212,191,.18); color: #ccfbf1; }
+.zc-chip-fail { background: rgba(248,113,113,.2); color: #fee2e2; }
+.zc-chip-wait { background: rgba(251,191,36,.22); color: #fef3c7; }
+.zc-chip-active { background: rgba(45,212,191,.25); color: #f0fdfa; }
+@media (prefers-reduced-motion: no-preference) { .zc-step { animation: zc-step-in .3s ease-out; } }
+@keyframes zc-step-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 1023px) {
+  .zc-root .zc-panel-toggle { display: none; }
   .zc-aside { position: fixed; left: 0; right: 0; width: auto; bottom: var(--pill-space, 104px); height: 0; border-left: 0; }
   .zc-aside.zc-aside-open { height: 55vh; border-top: 1px solid var(--z-border, rgba(255,255,255,.15)); }
   .zc-panel { height: var(--zc-panel-height, 55vh); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.5); }

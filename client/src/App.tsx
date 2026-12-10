@@ -10,6 +10,7 @@ import type { HelpScreen } from '@zubaan/shared';
 import { HybridEar, type EarMode } from '../voice/hybridEar.js';
 import { LiveVoicePill } from '../ui/LiveVoicePill.js';
 import { MiniRobot } from '../ui/MiniRobot.js';
+import { ghostTo, ghostRelease, rowFor, screenRoot } from '../ui/ghostCursor.js';
 import { pillStateOf } from '@zubaan/shared';
 import { Speaker } from '../voice/speaker.js';
 import { setupHotkeys } from '../voice/hotkey.js';
@@ -266,7 +267,7 @@ export const App: React.FC = () => {
   const historyRef = useRef<HistoryEntry[]>([]);
   const currentScreenRef = useRef<string>(currentScreen);
   const selectedCommitmentRef = useRef<number | null>(null);
-  useEffect(() => { currentScreenRef.current = currentScreen; }, [currentScreen]);
+  useEffect(() => { currentScreenRef.current = currentScreen; document.documentElement.dataset.screen = currentScreen; }, [currentScreen]);
   useEffect(() => { selectedCommitmentRef.current = selectedCommitmentId; }, [selectedCommitmentId]);
   // ── Zubaan Command (route /command): a full-screen section on top of the same pipeline ──
   const pendingProposalRefEarly = useRef<any | null>(null);
@@ -942,15 +943,22 @@ export const App: React.FC = () => {
               await ackThen(voiceAck(language, 'notFound', { name: String(args.target || args.screen || '') }));
               break;
             }
+            // ghost cursor: to the screen's control when it is drawn (Home), then the page opens; else spotlight the new page
+            const viaControl = await ghostTo(`nav-${screen}`, screen);
             flashVoiceControl(`nav-${screen}`);
             await ackThen(screen === 'home' ? voiceAck(language, 'home') : ackOpen(screen), () => navigateTo(screen));
+            if (!viaControl) { await new Promise((r) => setTimeout(r, 120)); await ghostTo(screenRoot(screen), screen); }
+            ghostRelease();
             break;
           }
           case 'nav_back':
             await ackThen(voiceAck(language, historyRef.current.length || currentScreenRef.current !== 'home' ? 'back' : 'noHistory'), () => goBack());
             break;
           case 'open_order':
+            // ghost cursor: to the customer's row when the list is on screen, then the order opens
+            await ghostTo(rowFor(String(data.customer_name || '')), String(data.customer_name || ''));
             await ackThen(voiceAck(language, 'openOrder', { name: data.customer_name }), () => openOrder(Number(data.commitment_id)));
+            ghostRelease();
             if (data.then_press) await pressByDataVoice(String(data.then_press), 2500);
             break;
           case 'navigate': {
@@ -993,6 +1001,9 @@ export const App: React.FC = () => {
             if (/^nav\./.test(action.id) && action.dataVoiceId && !findControl(action.dataVoiceId)) {
               const target = action.id.slice(4);
               await ackThen(voiceAck(language, 'press', { name: actionLabel(action, language) }), () => navigateTo(target));
+              await new Promise((r) => setTimeout(r, 120));
+              await ghostTo(screenRoot(target), actionLabel(action, 'en'));
+              ghostRelease();
               break;
             }
             // Open the control's own screen first if it is not on this one
@@ -1021,6 +1032,8 @@ export const App: React.FC = () => {
           case 'ui_scroll': {
             const dir = String(args.direction || 'down');
             const key = dir === 'top' ? 'scrollTop' : dir === 'up' ? 'scrollUp' : 'scrollDown';
+            await ghostTo(document.querySelector('[data-testid="command-panel"] > *') || document.querySelector('[data-voice$="-screen"]'), 'scroll');
+            ghostRelease(900);
             await ackThen(voiceAck(language, key), () => {
               if (dir === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
               else window.scrollBy({ top: dir === 'up' ? -400 : 400, behavior: 'smooth' });
@@ -2331,7 +2344,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Error Boundary wrapping screens to prevent any white screen */}
-      <div className={commandOpen ? 'zc-panel' : undefined} data-testid={commandOpen ? 'command-panel' : undefined}>
+      <div className={commandOpen ? 'zc-panel' : undefined} data-testid={commandOpen ? 'command-panel' : undefined} data-screen-host="">
       <ErrorBoundary screen={currentScreen}>
         {askAnswer && (
           <div className="max-w-7xl mx-auto px-6 md:px-12 pt-4">
