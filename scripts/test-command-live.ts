@@ -147,6 +147,10 @@ async function main() {
     await page.unroute('**/api/command/tool');
     speak(String(r1?.response?.say || '')); turnEnd();
     await page.waitForTimeout(400);
+    const brain = async () => page.locator('[data-testid="brain-node"]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-node'), e.getAttribute('data-state')])));
+    const b1 = await brain();
+    check('Live Brain: You, Gemini Live, Plan check and Tool lit from the real tool events; the tool box names the tool', b1.you === 'ok' && b1.model === 'ok' && b1.check === 'ok' && b1.tool === 'ok' && /order_open|nav_open/.test(await page.locator('[data-node="tool"]').textContent() || ''), JSON.stringify(b1));
+    check('Live Brain model tag from the real event (gemini-live tools); 5 step chips', /gemini-live/.test(await page.locator('[data-testid="brain-model"]').innerText().catch(() => '')) && (await page.locator('[data-testid="brain-chips"] li').count()) === 5);
     check('circles: Suna ✓ → Samjha ✓ → step ✓ (from real events)', JSON.stringify(await nodes()).includes('step:ok') && (await nodes())[0] === 'heard:ok', JSON.stringify(await nodes()));
 
     console.log('\n[3] A read: Daily Hisaab opens, the line has the records\' numbers');
@@ -168,6 +172,8 @@ async function main() {
     await page.waitForTimeout(500);
     const mid = await commitment();
     check('nothing saved before the yes (balance unchanged)', bal(mid) === bal(before) && Number.isFinite(bal(before)), `${bal(before)} → ${bal(mid)}`);
+    const b4 = await brain();
+    check('Live Brain: a proposed write lights Plan check and Database amber (nothing saved), insight says the AI only proposes', b4.check === 'wait' && b4.db === 'wait' && (await page.locator('[data-testid="brain-insight"]').getAttribute('data-insight')) === 'insightWait', JSON.stringify(b4));
     check('robot amber + "say haan" tag', (await page.locator('[data-testid="command"]').getAttribute('data-robot')) === 'waiting' && (await page.locator('[data-testid="command-say-haan"]').count()) === 1);
     owner('aur ek order banao');
     const id4 = call('order_create', { customer_name: 'Mohan', total_amount: '900' });
@@ -181,6 +187,22 @@ async function main() {
     check('"haan sahi hai" → saved through the existing confirm (balance - 300)', bal(after) === bal(before) - 300, `${bal(before)} → ${bal(after)}`);
     const all = await getJson('/api/commitments').catch(() => []);
     check('no Mohan order was created', !JSON.stringify(all).includes('Mohan'));
+    await page.waitForTimeout(300);
+    const b5 = await brain();
+    check('Live Brain after the yes: Database lit (saved), chip 05 says Saved', b5.db === 'ok' && (await page.locator('[data-testid="brain-chips"] li').last().getAttribute('data-key')) === 'saved', JSON.stringify(b5));
+    await page.click('[data-testid="brain-pause"]');
+    const frozenB = JSON.stringify(await brain());
+    owner('aur kya');
+    await page.waitForTimeout(300);
+    check('PAUSE freezes the card (a new owner line does not change it)', JSON.stringify(await brain()) === frozenB && (await page.locator('[data-testid="brain-pause"]').getAttribute('aria-pressed')) === 'true');
+    await page.click('[data-testid="brain-pause"]'); turnEnd();
+    await page.click('[data-testid="brain-replay"]');
+    await page.waitForTimeout(500);
+    check('Replay plays the last real run back (data-replay on, You lit first)', (await page.locator('[data-testid="live-brain"]').getAttribute('data-replay')) === '1' && (await brain()).you !== 'idle');
+    await page.click('[data-testid="brain-toggle"]');
+    check('collapsed to one line', (await page.locator('[data-testid="live-brain"]').getAttribute('data-open')) === '0' && (await page.locator('[data-testid="brain-node"]').count()) === 0);
+    await page.click('[data-testid="brain-toggle"]');
+    await page.waitForTimeout(3500);
 
     console.log('\n[5] Number guard');
     await page.waitForTimeout(800);

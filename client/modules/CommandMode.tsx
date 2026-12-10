@@ -7,12 +7,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COMMAND_FEATURES, commandText, humanStepLabel, commandSuggestions, commandLang,
-  COMMAND_EXIT, COMMAND_STOP, COMMAND_CAPABILITIES, COMMAND_WHAT_IS, type CommandFeature,
+  COMMAND_EXIT, COMMAND_STOP, COMMAND_CAPABILITIES, COMMAND_WHAT_IS, COMMAND_HOW_WORK, type CommandFeature,
   liveCmdLang, type LangSwitch,
 } from '@zubaan/shared';
 import { formatLangTag } from '@zubaan/shared';
 import { HelpCard } from '../ui/HelpCard.js';
 import { Icon } from '../ui/Icon.js';
+import { LiveBrain, BRAIN_REPLAY_EVENT } from '../ui/LiveBrain.js';
 import { recordLatency } from '../voice/latencyStats.js';
 
 export const COMMAND_EVENT = 'zubaan:command-event';
@@ -276,6 +277,12 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
       const lines = COMMAND_FEATURES.filter((f) => f.verdict === 'working').map((f) => `${f.label[L]}: ${f.line[L]}`);
       return { handled: true, say: `${T('capabilitiesIntro')} ${lines.join(' ')}` };
     }
+    if (COMMAND_HOW_WORK.test(said)) {
+      setN((n) => n.map((x) => (x.kind === 'understood' ? { ...x, status: 'ok', ms: since() } : x)));
+      setView('brain');
+      window.dispatchEvent(new CustomEvent(BRAIN_REPLAY_EVENT));
+      return { handled: true, say: T('brainReplaySay') };
+    }
     if (COMMAND_WHAT_IS.test(said)) {
       const last = [...nodesRef.current].reverse().find((x) => x.kind !== 'heard' && x.kind !== 'understood');
       return { handled: true, say: last ? T('nodeDetail', { label: last.label, ms: last.ms ?? 0 }) : T('noNode') };
@@ -324,10 +331,13 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
   const [sheet, setSheet] = useState(false);
   // desktop: the result panel (about 35%) can be collapsed; the stage then takes the whole width
   const [panelOpen, setPanelOpen] = useState(true);
+  // phone: the bottom sheet shows the Live Brain or the result screen
+  const [view, setView] = useState<'brain' | 'result'>('result');
+  useEffect(() => { document.documentElement.dataset.zcView = view; return () => { delete document.documentElement.dataset.zcView; }; }, [view]);
   const [allSteps, setAllSteps] = useState(false);
   // ring size follows the free stage size, so no circle is cut off (desktop, phone, help card open)
   const stageRef = useRef<HTMLElement | null>(null);
-  const asideRef = useRef<HTMLElement | null>(null);
+  const asideRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ rx: 250, ry: 210, scale: 1, small: false, w: 800, h: 400, robot: 260 });
   // phone: while step nodes show (above and below the robot), the robot shrinks so they fit the stage
   const robotNow = box.small && orbit.length > 0 ? Math.max(72, Math.min(box.robot, box.h - 2 * (40 + 22) - 24 - 24)) : box.robot;
@@ -380,7 +390,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
   useEffect(() => {
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     const opened = [...nodes].reverse().find((n) => n.kind === 'step' && n.status === 'ok' && /^(nav_|order_open|read_)/.test(n.tool || ''));
-    if (opened && sheetFor.current !== `${heardAt.current}:${opened.id}`) { sheetFor.current = `${heardAt.current}:${opened.id}`; setSheet(true); }
+    if (opened && sheetFor.current !== `${heardAt.current}:${opened.id}`) { sheetFor.current = `${heardAt.current}:${opened.id}`; setSheet(true); setView('result'); }
   }, [nodes]);
   const ownerLast = [...lines].reverse().find((l) => l.who === 'owner');
   const zubaanLast = [...lines].reverse().find((l) => l.who === 'zubaan');
@@ -446,9 +456,9 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
                     {n.status === 'ok' && <Icon name="check" size={14} className="text-teal-300" />}
                   </button>
                   {active && !box.small && (
-                    <div className="zc-annot pointer-events-none absolute left-1/2 top-1/2" style={{ transform: `translate(${x + (x > 0 ? -sw / 2 - 8 : sw / 2 + 8)}px, ${y - sh / 2 - 34}px)` }} data-testid="command-annotation">
-                      <svg width="40" height="30" viewBox="0 0 40 30" className={x > 0 ? '' : '-scale-x-100'} aria-hidden="true"><path d="M2 4 C 18 4, 30 10, 36 24" fill="none" stroke="#FF5D22" strokeWidth="1.5" /><path d="M30 22 L36 26 L37 19" fill="none" stroke="#FF5D22" strokeWidth="1.5" /></svg>
-                      <span className={`zc-annot-label ${x > 0 ? 'right-9' : 'left-9'}`}>{n.status === 'wait' ? (L === 'en' ? 'Waiting for your yes' : 'आपकी हाँ का इंतज़ार') : n.label}</span>
+                    <div className="zc-annot pointer-events-none absolute left-1/2 top-1/2" style={{ transform: `translate(${x - sw / 2 + 6}px, ${y > 0 ? y + sh / 2 + 4 : y - sh / 2 - 30}px)` }} data-testid="command-annotation" data-side={y > 0 ? 'below' : 'above'}>
+                      <svg width="40" height="30" viewBox="0 0 40 30" className={y > 0 ? '-scale-y-100' : ''} aria-hidden="true"><path d="M2 4 C 18 4, 30 10, 36 24" fill="none" stroke="#FF5D22" strokeWidth="1.5" /><path d="M30 22 L36 26 L37 19" fill="none" stroke="#FF5D22" strokeWidth="1.5" /></svg>
+                      <span className="zc-annot-label" style={{ left: 42, top: y > 0 ? 18 : 4 }}>{n.status === 'wait' ? (L === 'en' ? 'Waiting for your yes' : 'आपकी हाँ का इंतज़ार') : n.label}</span>
                     </div>
                   )}
                 </React.Fragment>
@@ -528,7 +538,14 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
           </div>
         </div>
         {/* right panel (65/35, collapsible): App's own module screen is laid over this box; on a phone it is a bottom sheet */}
-        <aside ref={asideRef} id={panelHostId} className={`zc-aside ${sheet ? 'zc-aside-open' : ''} ${panelOpen ? '' : 'zc-aside-closed'}`} aria-hidden="true" />
+        <aside className={`zc-aside ${sheet ? 'zc-aside-open' : ''} ${panelOpen ? '' : 'zc-aside-closed'}`} data-view={view}>
+          <div className="zc-view-toggle" role="tablist">
+            <button type="button" role="tab" aria-selected={view === 'brain'} data-voice="cmd-view-brain" data-testid="cmd-view-brain" onClick={() => setView('brain')} className="zc-ghost zc-ghost-sm"><Icon name="cpu" size={12} />{T('viewBrain')}</button>
+            <button type="button" role="tab" aria-selected={view === 'result'} data-voice="cmd-view-result" data-testid="cmd-view-result" onClick={() => setView('result')} className="zc-ghost zc-ghost-sm"><Icon name="monitor" size={12} />{T('viewResult')}</button>
+          </div>
+          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} /></div>
+          <div ref={asideRef} id={panelHostId} className="zc-slot" aria-hidden="true" />
+        </aside>
       </div>
 
       {drawer && (

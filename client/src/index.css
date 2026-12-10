@@ -37,7 +37,45 @@ body {
 /* Command Center 65/35 (the result panel can be hidden): App's module screen (.zc-panel) is laid exactly over the right column (.zc-aside), whose box
    CommandMode measures into --zc-panel-*; it stops above the pill. On a phone the column is a bottom sheet. */
 .zc-left { padding-bottom: var(--pill-space, 104px); }
-.zc-aside { display: block; width: 35%; flex: none; border-left: 1px solid var(--z-border, rgba(255,255,255,.1)); }
+.zc-aside { display: flex; flex-direction: column; width: 35%; flex: none; min-height: 0; border-left: 1px solid var(--z-border, rgba(255,255,255,.1)); }
+.zc-slot { flex: 1 1 auto; min-height: 0; }
+.zc-brain-wrap { flex: none; padding: 10px 12px 0; }
+.zc-view-toggle { display: none; gap: 6px; padding: 8px 12px 0; }
+.zc-view-toggle [aria-selected="true"] { border-color: rgba(45,212,191,.6); color: #fff; }
+/* Live Brain card: compact diagram, real events only */
+.zc-brain { max-height: 300px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: #0E1217; padding: 8px 10px 10px; }
+.zc-brain[data-open="0"] { padding-bottom: 8px; }
+.zc-brain-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.zc-brain-title { display: inline-flex; align-items: center; gap: 6px; font: 700 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+.zc-brain-one, .zc-brain-replay { font: 600 10px/1.2 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.zc-brain-replay { color: #FF8A4C; }
+.zc-ghost-sm { padding: 3px 7px !important; font-size: 9.5px !important; gap: 4px !important; }
+.zc-brain-svg { display: block; width: 100%; height: auto; max-height: 132px; margin-top: 4px; overflow: visible; }
+.zc-bl { stroke: rgba(255,255,255,.18); stroke-width: 1; stroke-dasharray: 3 3; }
+.zc-bl-on { stroke: rgba(45,212,191,.55); }
+.zc-bdot { fill: #2DD4BF; }
+.zc-bbox rect { fill: #0B0F14; stroke: rgba(255,255,255,.16); stroke-width: 1; transition: stroke .25s, fill .25s; }
+.zc-btxt { font: 700 8px ui-monospace, monospace; letter-spacing: .08em; fill: rgba(255,255,255,.55); }
+.zc-bms { font: 500 9px ui-monospace, monospace; fill: rgba(255,255,255,.45); }
+.zc-b-active rect { stroke: #2DD4BF; fill: rgba(45,212,191,.08); filter: drop-shadow(0 0 6px rgba(45,212,191,.45)); }
+.zc-b-ok rect { stroke: rgba(45,212,191,.5); }
+.zc-b-wait rect { stroke: #F5B841; fill: rgba(245,184,65,.08); }
+.zc-b-fail rect { stroke: #F87171; fill: rgba(248,113,113,.08); }
+.zc-b-active .zc-btxt, .zc-b-ok .zc-btxt, .zc-b-wait .zc-btxt, .zc-b-fail .zc-btxt { fill: #fff; }
+.zc-b-active .zc-bms, .zc-b-ok .zc-bms { fill: #99f6e4; } .zc-b-wait .zc-bms { fill: #fde68a; } .zc-b-fail .zc-bms { fill: #fecaca; }
+.zc-bann path { stroke: #FF8A4C; stroke-width: 1.5; }
+.zc-bann text { font: 700 8px ui-monospace, monospace; letter-spacing: .1em; fill: #FF8A4C; }
+.zc-bchips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.zc-bchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; font: 600 9.5px/1.3 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.55); white-space: nowrap; }
+.zc-bchip b { color: rgba(255,255,255,.75); }
+.zc-bchip.zc-b-active { border-color: #2DD4BF; color: #fff; } .zc-bchip.zc-b-ok { border-color: rgba(45,212,191,.45); color: #ccfbf1; }
+.zc-bchip.zc-b-wait { border-color: #F5B841; color: #fde68a; } .zc-bchip.zc-b-fail { border-color: #F87171; color: #fecaca; }
+.zc-bnote { margin: 6px 0 0; font-size: 12px; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zc-binsight { margin-top: 6px; padding: 6px 8px; border-left: 2px solid #2DD4BF; background: rgba(45,212,191,.06); font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.85); }
+.zc-binsight span { display: block; font: 700 9px/1.4 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #5eead4; }
+.zc-bmodel { display: flex; align-items: center; gap: 4px; margin: 5px 0 0; font: 500 9.5px ui-monospace, monospace; color: rgba(255,255,255,.5); }
+.zc-brain-paused .zc-bdot { display: none; }
+@media (prefers-reduced-motion: reduce) { .zc-bdot { display: none; } .zc-bbox rect { transition: none; } }
 .zc-panel { position: fixed; z-index: 45; top: var(--zc-panel-top, 128px); left: var(--zc-panel-left, 55vw); width: var(--zc-panel-width, 45vw); height: calc(var(--zc-panel-height, 60vh) - var(--pill-space, 104px)); overflow: auto; background: var(--z-bg, #0B0F14); }
 .zc-root .zc-sheet-toggle { display: none; }
 @media (min-width: 1024px) {
@@ -59,7 +97,12 @@ body {
 @media (max-width: 1023px) {
   .zc-root .zc-panel-toggle { display: none; }
   .zc-aside { position: fixed; left: 0; right: 0; width: auto; bottom: var(--pill-space, 104px); height: 0; border-left: 0; }
-  .zc-aside.zc-aside-open { height: 55vh; border-top: 1px solid var(--z-border, rgba(255,255,255,.15)); }
+  .zc-aside { z-index: 44; }
+  .zc-aside.zc-aside-open { height: 55vh; border-top: 1px solid var(--z-border, rgba(255,255,255,.15)); background: var(--z-bg, #0B0F14); overflow: hidden; }
+  .zc-view-toggle { display: flex; }
+  .zc-aside[data-view="result"] .zc-brain-wrap { display: none; }
+  .zc-aside[data-view="brain"] .zc-slot { display: none; }
+  html[data-zc-view="brain"] .zc-panel { display: none; }
   .zc-panel { height: var(--zc-panel-height, 55vh); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.5); }
   html[data-zc-sheet="closed"] .zc-panel { display: none; }
   .zc-root .zc-sheet-toggle { display: inline-flex; }
@@ -91,7 +134,7 @@ body {
 @keyframes zc-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -402; } }
 .zc-annot { position: absolute; }
 .zc-annot svg { position: absolute; top: 0; }
-.zc-annot-label { position: absolute; top: -14px; white-space: nowrap; font: 700 10px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #FF5D22; }
+.zc-annot-label { position: absolute; white-space: nowrap; font: 700 10px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #FF5D22; }
 
 /* robot: thin outline head, dark visor, pill eyes, dashed rings, glow only in the state colour */
 .zc-robot { --zc-c: #2DD4BF; }

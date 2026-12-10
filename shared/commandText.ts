@@ -45,6 +45,14 @@ const T = {
     reconnecting: 'Dobara jod rahi hoon… (koshish {n})', geminiDown: 'Gemini juda nahi hai. Internet check kijiye.', readOnScreen: 'Kripya screen par padhiye.',
     notConnected: 'Gemini juda nahi hai: yeh line screen par hai.', notReady: '{label} abhi taiyaar nahi hai. {reason}', changeAsk: 'Kaun sa number badalna hai? Jaise "500 nahi 600".',
     sessionEnd: 'Theek hai, band kar rahi hoon.',
+    brainTitle: 'Live Brain', brainYou: 'Aap', brainModel: 'Gemini Live', brainPlanner: 'Planner', brainRules: 'Niyam', brainCheck: 'Plan jaanch', brainTool: 'Tool', brainDb: 'Database', brainScreen: 'Screen',
+    chipHeard: 'Suna', chipUnderstood: 'Samjha', chipChecked: 'Jaancha', chipRan: 'Tool chala', chipSaved: 'Save hua', chipDone: 'Ho gaya', chipWait: 'Haan chahiye',
+    brainPause: 'Rok', brainResume: 'Chalao', brainReplay: 'Dobara dikhao', brainReplaying: 'Pichhla command, asli samay ke saath', brainNoRun: 'Abhi tak koi command nahi chala.',
+    brainCollapse: 'Chhota karo', brainExpand: 'Bada karo', brainInsight: 'Khaas baat', brainNow: 'Abhi',
+    insightIdle: 'Boliye. Har dabba tabhi jalta hai jab uska asli kaam hota hai.', insightWait: 'AI sirf prastaav deta hai. Aapki haan ke bina kuch save nahi hota.',
+    insightSaved: 'Aapki haan ke baad save hua, ek naye samay-darj record ke roop mein.', insightRead: 'Rakam aur tareekh database se aati hai, model se nahi.',
+    insightNav: 'Screen ek asli tool kadam se khuli, dikhawe ki animation se nahi.', insightFail: 'Yeh kadam nahi chala; kuch save nahi hua.',
+    viewBrain: 'Brain', viewResult: 'Nateeja', brainReplaySay: 'Dekhiye, pichhla command kaise chala.',
   },
   en: {
     title: 'Zubaan Command', exit: 'Back', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking',
@@ -60,6 +68,14 @@ const T = {
     reconnecting: 'Reconnecting… (try {n})', geminiDown: 'Gemini not connected. Check the internet.', readOnScreen: 'Please read it on screen.',
     notConnected: 'Gemini is not connected: the line is on screen.', notReady: '{label} is not ready yet. {reason}', changeAsk: 'Which number should change? Say it like "not 500, 600".',
     sessionEnd: 'Okay, closing.',
+    brainTitle: 'Live Brain', brainYou: 'You', brainModel: 'Gemini Live', brainPlanner: 'Planner', brainRules: 'Rules', brainCheck: 'Plan check', brainTool: 'Tool', brainDb: 'Database', brainScreen: 'Screen',
+    chipHeard: 'Heard', chipUnderstood: 'Understood', chipChecked: 'Checked', chipRan: 'Ran tool', chipSaved: 'Saved', chipDone: 'Done', chipWait: 'Needs yes',
+    brainPause: 'Pause', brainResume: 'Resume', brainReplay: 'Replay', brainReplaying: 'Last command, real timings', brainNoRun: 'No command has run yet.',
+    brainCollapse: 'Collapse', brainExpand: 'Expand', brainInsight: 'Key insight', brainNow: 'Now',
+    insightIdle: 'Speak. Each box lights only when its real event arrives.', insightWait: 'The AI only proposes. Nothing is saved until you say yes.',
+    insightSaved: 'Saved after your yes, as a new timestamped record.', insightRead: 'Amounts and dates come from the database, never from the model.',
+    insightNav: 'The screen opened through a real tool step, not a canned animation.', insightFail: 'This step did not run; nothing was saved.',
+    viewBrain: 'Brain', viewResult: 'Result', brainReplaySay: 'Here is how the last command ran.',
   },
 } as const;
 export type CommandKey = keyof typeof T.hi;
@@ -109,6 +125,7 @@ export const COMMAND_EXIT = /^(bahar jao|bahar|exit|close command|command band k
 export const COMMAND_STOP = /^(ruko|ruk jao|stop|chup|bas karo|रुको)$/i;
 export const COMMAND_CAPABILITIES = /^(kya kya kar sakte ho|kya kya kar sakti ho|tum kya kar sakti ho|what can you do|help me|kya kar sakte ho|क्या क्या कर सकते हो)$/i;
 export const COMMAND_WHAT_IS = /^(yeh kya hai|ye kya hai|what is this|यह क्या है)$/i;
+export const COMMAND_HOW_WORK = /^(show me how you work|how do you work|kaise kaam karti ho|kaise kaam karte ho|dikhao kaise kaam karti ho|कैसे काम करती हो)$/i;
 
 /**
  * A step label a person would say: "Opening Promise Ledger" while it runs, "Promise Ledger opened" when done.
