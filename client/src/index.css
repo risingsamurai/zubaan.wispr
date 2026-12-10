@@ -74,6 +74,7 @@ body {
 .zc-binsight { margin-top: 6px; padding: 6px 8px; border-left: 2px solid #2DD4BF; background: rgba(45,212,191,.06); font-size: 12px; line-height: 1.35; color: rgba(255,255,255,.85); }
 .zc-binsight span { display: block; font: 700 9px/1.4 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: #5eead4; }
 .zc-bmodel { display: flex; align-items: center; gap: 4px; margin: 5px 0 0; font: 500 9.5px ui-monospace, monospace; color: rgba(255,255,255,.5); }
+.zc-btag { margin-left: 6px; padding: 0 5px; border: 1px solid rgba(127,212,193,.5); border-radius: 4px; color: #7FD4C1; letter-spacing: .08em; }
 .zc-brain-paused .zc-bdot { display: none; }
 @media (prefers-reduced-motion: reduce) { .zc-bdot { display: none; } .zc-bbox rect { transition: none; } }
 .zc-panel { position: fixed; z-index: 45; top: var(--zc-panel-top, 128px); left: var(--zc-panel-left, 55vw); width: var(--zc-panel-width, 45vw); height: calc(var(--zc-panel-height, 60vh) - var(--pill-space, 104px)); overflow: auto; background: var(--z-bg, #0B0F14); }
@@ -195,6 +196,11 @@ body {
 .zc-visual { margin-top: 8px; max-height: 260px; overflow: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: #0E1217; padding: 8px 10px 10px; }
 .zc-vsrc { font: 500 9.5px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.45); white-space: nowrap; }
 .zc-vempty { margin: 8px 0 0; font-size: 12px; color: rgba(255,255,255,.6); }
+.zc-mlist { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.zc-mlist li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,.85); padding: 3px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.zc-mkind { font: 600 9px ui-monospace, monospace; letter-spacing: .08em; color: #7FD4C1; }
+.zc-mtext { min-width: 0; overflow-wrap: anywhere; }
+.zc-msrc { font: 500 9.5px ui-monospace, monospace; color: rgba(255,255,255,.5); white-space: nowrap; }
 .zc-vbars, .zc-vlist, .zc-vtime { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .zc-vbars li { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
 .zc-vlab { color: rgba(255,255,255,.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

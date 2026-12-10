@@ -128,10 +128,10 @@ export const COMMAND_LIVE_TOOLS = [
   'read_order_lookup', 'read_balance_summary', 'read_due_this_week', 'read_order_history',
   'read_blocked_orders', 'read_risk_list', 'read_daily_hisaab', 'read_latest_customer_clip',
   'list_slips', 'search_slips', 'open_slip', 'get_slip_summary', 'latest_customer_reply',
-  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice', 'ui_press', 'show_visual', 'search_by_meaning', 'resolve_reference',
+  'ui_search', 'ui_scroll', 'ui_verify_record', 'ui_play_voice', 'ui_press', 'show_visual', 'search_by_meaning', 'resolve_reference', 'memory_list',
   // writes: they only PROPOSE; the existing "haan" gate saves
   'order_create', 'order_record_payment', 'order_change_date',
-  'dependency_add', 'dependency_report_delay', 'spec_create', 'service_add_record',
+  'dependency_add', 'dependency_report_delay', 'spec_create', 'service_add_record', 'memory_remember', 'memory_forget',
 ] as const;
 
 /** Tools kept out on purpose, with the FEATURES_CHECK reason. */
@@ -178,7 +178,7 @@ export const NON_BLOCKING_TOOLS = [
   'read_order_lookup', 'read_balance_summary', 'read_due_this_week', 'read_order_history',
   'read_blocked_orders', 'read_risk_list', 'read_daily_hisaab', 'read_latest_customer_clip',
   'list_slips', 'search_slips', 'open_slip', 'get_slip_summary', 'latest_customer_reply',
-  'ui_search', 'ui_scroll', 'read_screen', 'show_visual', 'search_by_meaning', 'resolve_reference',
+  'ui_search', 'ui_scroll', 'read_screen', 'show_visual', 'search_by_meaning', 'resolve_reference', 'memory_list',
 ] as const;
 
 /** Function declarations for the Live setup. BLOCKING: the model waits for the app's real result; with asyncReads the

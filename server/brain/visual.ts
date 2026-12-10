@@ -3,7 +3,7 @@
 import { db } from '../db.js';
 
 export type VisualKind = 'bar' | 'timeline' | 'list' | 'card' | 'compare';
-export type VisualTopic = 'balances' | 'due_dates' | 'risk' | 'parts' | 'customer';
+export type VisualTopic = 'balances' | 'due_dates' | 'risk' | 'parts' | 'customer' | 'memory';
 export interface VisualItem { label: string; value?: number; money?: boolean; date?: string | null; sub?: string }
 export interface VisualData { kind: VisualKind; topic: VisualTopic; title: { en: string; hi: string }; items: VisualItem[]; source: 'database' }
 
@@ -16,7 +16,9 @@ const TITLES: Record<VisualTopic, { en: string; hi: string }> = {
   risk: { en: 'Delayed parts (anumaan)', hi: 'Deri wale parts (anumaan)' },
   parts: { en: 'Parts and their status', hi: 'Parts aur unki sthiti' },
   customer: { en: 'Customer', hi: 'Grahak' },
+  memory: { en: 'What Zubaan remembers', hi: 'Zubaan ko kya yaad hai' },
 };
+export const VISUAL_TITLES = TITLES;
 
 function ordersOf(ownerId: number, name?: string) {
   const rows = db.prepare("SELECT id, customer_name, item, total_amount, advance_paid, balance, delivery_date, status FROM commitments WHERE owner_id = ? AND status != 'draft' ORDER BY id DESC LIMIT 200").all(ownerId) as any[];

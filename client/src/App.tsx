@@ -30,6 +30,7 @@ import { DisputeTwin } from '../modules/DisputeTwin.js';
 import { VisualPromise } from '../modules/VisualPromise.js';
 import { DailyHisaab } from '../modules/DailyHisaab.js';
 import { Saakh, type SaakhAction, type SaakhShareInfo } from '../modules/Saakh.js';
+import { PRESENT_PROPOSAL_EVENT } from '../ui/MemoryCard.js';
 import { ShopWindow, shopController, type ShopReply } from '../modules/ShopWindow.js';
 import { CallCard, callController } from '../ui/CallCard.js';
 import { PanchOverlay, panchController } from '../ui/PanchOverlay.js';
@@ -957,7 +958,8 @@ export const App: React.FC = () => {
         }
 
         switch (data.client_action || tool) {
-          case 'show_visual': {
+          case 'show_visual':
+          case 'memory_list': {
             // a chart/card built by the server from the database; drawn in the Command Center (numbers from code)
             if (data.visual) emitCommandEvent({ type: 'visual', visual: data.visual });
             await ackThen(r.spoken_reply || '');
@@ -1246,6 +1248,18 @@ export const App: React.FC = () => {
     }
     resumeListening();
   }, [ackThen, resumeListening, language]);
+  // Memory card "Forget": the server made a memory.forget proposal; show it like any other read-back and wait for
+  // the owner's "haan" / "nahi" (the Haan/Nahi card). Nothing is removed before that.
+  useEffect(() => {
+    const onPresent = (e: Event) => {
+      const p = (e as CustomEvent).detail;
+      if (!p || !p.id) return;
+      setPendingProposal(p);
+      setPillCaption(String(p.readback_text || t(language).confirmPrompt).slice(0, 120));
+    };
+    window.addEventListener(PRESENT_PROPOSAL_EVENT, onPresent);
+    return () => window.removeEventListener(PRESENT_PROPOSAL_EVENT, onPresent);
+  }, [language]);
   useEffect(() => {
     const onTrace = (e: Event) => {
       const d = (e as CustomEvent).detail as { steps: VoiceTraceEntry['dealSteps']; source: string; spans: Array<{ speaker: string; text: string }> };

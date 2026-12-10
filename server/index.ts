@@ -17,6 +17,7 @@ import { voiceRouter } from './routes/voice.js';
 import { attachCallStream } from './phoneCall.js';
 import { warmGemini } from './providers/gemini.js';
 import { syncVectors } from './search/meaning.js';
+import { learnFromOrders, seedDemoMemory } from './memory.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,6 +49,7 @@ if (!existingOwner) {
 // Seed initial demo data only when explicitly requested via DEMO_SEED_ON_START=true
 if (process.env.DEMO_SEED_ON_START === 'true') {
   seedData();
+  try { if (!(db.prepare('SELECT 1 FROM owner_memory LIMIT 1').get())) seedDemoMemory(1); } catch { /* migration 011 adds the table */ }
 }
 
 // API Routes
@@ -90,6 +92,9 @@ const server = app.listen(PORT, () => {
   // meaning search: embed orders that have no vector yet (backfill), then pick up new ones every minute
   void syncVectors(1).catch(() => 0);
   setInterval(() => { void syncVectors(1).catch(() => 0); }, 60_000).unref();
+  // memory learned by code from confirmed orders (usual items, habits); never fills a write
+  try { learnFromOrders(1); } catch { /* table missing on an old DB: migration 011 adds it */ }
+  setInterval(() => { try { learnFromOrders(1); } catch { /* ignore */ } }, 60_000).unref();
 });
 
 attachCallStream(server); // provider media streams at /api/calls/stream (Phone Karega)

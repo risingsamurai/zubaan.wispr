@@ -103,6 +103,7 @@ export function stepLabel(tool: string, lang?: string | null): { icon: string; l
     nav_open: ['🧭', 'Screen khola', 'Screen opened'], nav_screen: ['🧭', 'Screen khola', 'Screen opened'], nav_back: ['↩️', 'Peeche gaye', 'Went back'], nav_home: ['🏠', 'Home khola', 'Home opened'],
     nav_row: ['📂', 'Row khola', 'Row opened'], ui_verify_record: ['🛡️', 'Record jaancha', 'Record checked'], read_latest_customer_clip: ['🎧', 'Clip suni', 'Clip found'],
     search_slips: ['💬', 'Slip khoji', 'Slips searched'], list_slips: ['💬', 'Slips dikhayi', 'Slips shown'], read_business_query: ['📊', 'Jawab diya', 'Answered'],
+    memory_list: ['•', 'Yaad dekha', 'Memory read'], memory_remember: ['•', 'Yaad rakhna', 'Remember'], memory_forget: ['•', 'Bhoolna', 'Forget'],
   };
   const m = M[tool];
   return m ? { icon: m[0], label: L === 'en' ? m[2] : m[1] } : { icon: '•', label: tool.replace(/_/g, ' ').slice(0, 20) };

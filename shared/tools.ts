@@ -357,6 +357,42 @@ export const CORE_TOOLS: ToolDefinition[] = [
     parameters: { type: 'object', properties: { name: { type: 'string', description: 'The name as the owner said it.' } }, required: ['name'] },
   },
   {
+    name: 'memory_list',
+    description: 'Say what Zubaan remembers about the shop or one customer (nicknames, usual items, habits, notes). It only reads.',
+    kind: 'read',
+    consequential: false,
+    parameters: { type: 'object', properties: { subject: { type: 'string', description: 'A customer name, or empty for everything.' } } },
+  },
+  {
+    name: 'memory_remember',
+    description: 'The owner asks to remember something ("yaad rakho Sharma ji ko slim collar pasand hai"). Only PROPOSES: it is read back and saved after the owner says yes. kind customer_alias|usual_item|habit|preference|note. Never put amounts or dates here.',
+    kind: 'write',
+    consequential: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['customer_alias', 'usual_item', 'habit', 'preference', 'note'], description: 'What sort of memory.' },
+        subject: { type: 'string', description: 'Who or what it is about (a customer name, or "shop").' },
+        value: { type: 'string', description: 'What to remember, in the owner\'s words.' },
+      },
+      required: ['subject', 'value'],
+    },
+  },
+  {
+    name: 'memory_forget',
+    description: 'The owner asks to forget a memory ("Gupta ji wali baat bhool jao"). Only PROPOSES: removed after the owner says yes.',
+    kind: 'write',
+    consequential: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        subject: { type: 'string', description: 'Who or what the memory is about.' },
+        value: { type: 'string', description: 'Words from the memory, if the owner said them.' },
+      },
+      required: ['subject'],
+    },
+  },
+  {
     name: 'show_visual',
     description: 'Draw a small chart or card in the Command Center from the database: kind bar|timeline|list|card|compare, topic balances|due_dates|risk|parts|customer. Use customer_name for a card, and customer_name plus other_name for compare. Every number and date is filled in by code.',
     kind: 'read',

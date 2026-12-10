@@ -6,6 +6,7 @@ import { createProposal, generateReadbackText, normalizeReadbackLang } from '../
 import { executeSlipTool, SLIP_TOOLS } from './slipTools.js';
 import { answerShopQuestion } from '../shopQueries.js';
 import { buildVisual } from './visual.js';
+import { rememberPayload, findMemory, memoryVisual, suggestionsFor } from '../memory.js';
 import { basicSearch, resolveReferenceSync } from '../search/meaning.js';
 import { searchStepResult, resolveStepResult, STEP_RESULTS } from '../search/present.js';
 
@@ -24,6 +25,7 @@ export interface ExecutionResult {
   result_data?: any;
   spoken_reply?: string;
   proposal?: any;
+  memory_hints?: string[];
   number_mismatch?: {
     code_numbers: number[];
     model_number: number;
@@ -132,6 +134,20 @@ export function executePlan(
       continue;
     }
 
+    if (tool === 'memory_remember') {
+      const a = (step.args || {}) as any;
+      const p = rememberPayload(a.kind, a.subject, a.value);
+      if (!p) { report.results.push({ step, success: false, action_type: 'write', executed_immediately: false, error: 'MEMORY_EMPTY', spoken_reply: voiceAck(planLang, 'memoryEmpty', {}) }); continue; }
+      pushProposal(report, step, createProposal(ownerId, 'memory.remember', p, planLang));
+      continue;
+    }
+    if (tool === 'memory_forget') {
+      const a = (step.args || {}) as any;
+      const m = findMemory(ownerId, a.memory_id, a.subject, a.value);
+      if (!m) { const line = voiceAck(planLang, 'memoryNone', {}); report.results.push({ step, success: false, action_type: 'write', executed_immediately: false, error: 'MEMORY_NOT_FOUND', spoken_reply: line }); report.overall_reply = line; continue; }
+      pushProposal(report, step, createProposal(ownerId, 'memory.forget', { memory_id: m.id, memory_kind: m.kind, memory_subject: m.subject, memory_value: m.value }, planLang));
+      continue;
+    }
     if (tool === 'service_add_record') {
       // Amount comes from the deterministic parser, never from the model
       const amount = codeNumbers.length > 0 ? codeNumbers[0] : 0;
@@ -190,6 +206,15 @@ export function executePlan(
       const a = (step.args || {}) as any;
       const out: any = resolveStepResult(step, (STEP_RESULTS.get(step as object) as any) || resolveReferenceSync(ownerId, String(a.name || '')), planLang);
       report.results.push(out); report.overall_reply = out.spoken_reply;
+      continue;
+    }
+
+    if (tool === 'memory_list') {
+      const a = (step.args || {}) as any;
+      const visual = memoryVisual(ownerId, a.subject);
+      const line = voiceAck(planLang, visual.items.length ? 'memoryShown' : 'memoryNone', { n: visual.items.length });
+      report.results.push({ step, success: true, action_type: 'read', executed_immediately: true, result_data: { client_action: 'show_visual', visual, memory: true }, spoken_reply: line });
+      report.overall_reply = line;
       continue;
     }
 
@@ -341,7 +366,8 @@ export function executePlan(
         action_type: 'write',
         executed_immediately: false,
         proposal,
-        spoken_reply: proposal.readback_text,
+        spoken_reply: withMemoryHints(proposal.readback_text, ownerId, (payload as any).customer_name, planLang),
+        memory_hints: suggestionsFor(ownerId, String((payload as any).customer_name || ''), memLang(planLang)),
         number_mismatch: mismatchNotice,
       });
       continue;
@@ -383,7 +409,8 @@ export function executePlan(
         action_type: 'write',
         executed_immediately: false,
         proposal,
-        spoken_reply: proposal.readback_text,
+        spoken_reply: withMemoryHints(proposal.readback_text, ownerId, (payload as any).customer_name, planLang),
+        memory_hints: suggestionsFor(ownerId, String((payload as any).customer_name || ''), memLang(planLang)),
         number_mismatch: mismatchNotice,
       });
       continue;
@@ -524,6 +551,13 @@ export function executePlan(
   }
 
   return report;
+}
+
+const memLang = (l?: string | null): 'hi' | 'en' => (l === 'en' ? 'en' : 'hi');
+/** Memory only SUGGESTS: its lines are said before the read-back; the stored readback_text and payload stay as they are. */
+function withMemoryHints(readback: string, ownerId: number, name: unknown, lang?: string | null): string {
+  const hints = suggestionsFor(ownerId, String(name || ''), memLang(lang));
+  return hints.length ? hints.join(' ') + ' ' + readback : readback;
 }
 
 function pushProposal(report: PlanExecutionReport, step: PlanStep, proposal: ReturnType<typeof createProposal>) {

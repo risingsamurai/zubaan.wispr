@@ -99,6 +99,8 @@ export function readbackFor(kind: string, p: ReadbackPayload, lang?: string | nu
       'service.add': () => `${W ? `${W} ki` : 'Nayi'} service: ${serviceDetails(p) || 'service entry'}${p.amount ? `, ${money(p.amount)}` : ''}. Save karoon?`,
       'dispute.propose': () => `${W ? `${W} ke` : 'Is'} vivaad ka samjhauta record karoon?`,
       'dispute.close': () => `${W ? `${W} ka` : 'Yeh'} vivaad band karoon?`,
+      'memory.remember': () => `Yaad rakhoon: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
+      'memory.forget': () => `Yeh yaad hata doon: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
       fallback: () => `${W ? `${W}: ` : ''}yeh badlaav save karoon?`,
     },
     'hi-Deva': {
@@ -115,6 +117,8 @@ export function readbackFor(kind: string, p: ReadbackPayload, lang?: string | nu
       'service.add': () => `${W ? `${W} की` : 'नई'} सर्विस: ${serviceDetails(p) || 'सर्विस एंट्री'}${p.amount ? `, ${money(p.amount)}` : ''}। सेव करूँ?`,
       'dispute.propose': () => `${W ? `${W} के` : 'इस'} विवाद का समझौता रिकॉर्ड करूँ?`,
       'dispute.close': () => `${W ? `${W} का` : 'यह'} विवाद बंद करूँ?`,
+      'memory.remember': () => `याद रखूँ: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
+      'memory.forget': () => `यह याद हटा दूँ: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
       fallback: () => `${W ? `${W}: ` : ''}यह बदलाव सेव करूँ?`,
     },
     en: {
@@ -131,6 +135,8 @@ export function readbackFor(kind: string, p: ReadbackPayload, lang?: string | nu
       'service.add': () => `Service for ${name || 'this customer'}: ${serviceDetails(p) || 'service entry'}${p.amount ? `, ${money(p.amount)}` : ''}. Save it?`,
       'dispute.propose': () => `Record the settlement for ${name || 'this'} dispute?`,
       'dispute.close': () => `Close the dispute for ${name || 'this order'}?`,
+      'memory.remember': () => `Remember this: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
+      'memory.forget': () => `Forget this: ${String(p.memory_subject || '')}, ${String(p.memory_value || '')}?`,
       fallback: () => `${name ? `${name}: ` : ''}save this change?`,
     },
   } as const;

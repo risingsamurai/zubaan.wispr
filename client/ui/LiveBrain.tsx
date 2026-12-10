@@ -53,7 +53,9 @@ function derive(nodes: BrainNode[], earMode: string | undefined, waiting: boolea
   boxes.forEach((b, i) => { if (b.s === 'active' || b.s === 'wait') now = i; });
   if (now < 0) boxes.forEach((b, i) => { if (b.s !== 'idle') now = i; });
   const note = last ? `${last.label || last.tool || ''}` : heard ? (heard.detail || '') : '';
-  return { boxes, chips, insight, now, note, model, anyWait };
+  // memory took part: a memory tool ran, or a name was matched through the owner's nicknames
+  const memory = steps.some((x) => /^memory_/.test(String(x.tool || '')) || (x.tool === 'resolve_reference' && /alias|nickname|doosra/i.test(String(x.detail || ''))));
+  return { boxes, chips, insight, now, note, model, anyWait, memory };
 }
 
 interface Props { nodes: BrainNode[]; earMode?: string; waiting: boolean; language: string }
@@ -64,16 +66,28 @@ export const LiveBrain: React.FC<Props> = ({ nodes, earMode, waiting, language }
   const [paused, setPaused] = useState(false);
   const [frozen, setFrozen] = useState<BrainNode[] | null>(null);
   const lastRun = useRef<BrainNode[]>([]);
+  const nodesNow = useRef(nodes);
+  nodesNow.current = nodes;
   const [replay, setReplay] = useState<BrainNode[] | null>(null);
   // keep the last finished run for "show me how you work"
   useEffect(() => { if (nodes.some((n) => n.kind === 'done' || n.kind === 'confirm' || n.status === 'fail') && nodes.some((n) => n.kind === 'step')) lastRun.current = nodes; }, [nodes]);
+  // a new live run stops a replay at once (the live steps are never hidden behind an old run)
+  const replayTimers = useRef<number[]>([]);
+  const nodesAtReplay = useRef<BrainNode[] | null>(null);
+  useEffect(() => {
+    if (replayTimers.current.length && nodesAtReplay.current && nodes !== nodesAtReplay.current) {
+      replayTimers.current.forEach((t) => window.clearTimeout(t)); replayTimers.current = []; nodesAtReplay.current = null; setReplay(null);
+    }
+  }, [nodes]);
   // replay: the recorded nodes appear again in their real order; each one waits its recorded gap (shown at least 350 ms)
   useEffect(() => {
     const go = () => {
       const run = lastRun.current;
       if (!run.length) { setReplay([]); window.setTimeout(() => setReplay(null), 2500); return; }
       setPaused(false); setFrozen(null); setOpen(true);
+      replayTimers.current.forEach((t) => window.clearTimeout(t));
       const timers: number[] = [];
+      replayTimers.current = timers; nodesAtReplay.current = nodesNow.current;
       let t = 0; let prevMs = 0;
       run.forEach((n, i) => {
         const gap = Math.max(350, Math.min(1500, (n.ms ?? prevMs) - prevMs));
@@ -81,7 +95,7 @@ export const LiveBrain: React.FC<Props> = ({ nodes, earMode, waiting, language }
         timers.push(window.setTimeout(() => setReplay(run.slice(0, i + 1).map((x, j) => (j === i && x.status !== 'fail' && x.status !== 'wait' ? { ...x, status: 'active' } : x))), t));
       });
       timers.push(window.setTimeout(() => setReplay(run), t + 400));
-      timers.push(window.setTimeout(() => setReplay(null), t + 3500));
+      timers.push(window.setTimeout(() => { setReplay(null); replayTimers.current = []; nodesAtReplay.current = null; }, t + 3500));
     };
     window.addEventListener(BRAIN_REPLAY_EVENT, go);
     return () => window.removeEventListener(BRAIN_REPLAY_EVENT, go);
@@ -143,7 +157,7 @@ export const LiveBrain: React.FC<Props> = ({ nodes, earMode, waiting, language }
           </ol>
           {d.note && <p className="zc-bnote" data-testid="brain-note">{d.note}</p>}
           <div className="zc-binsight" data-testid="brain-insight" data-insight={d.insight}><span>{T('brainInsight')}</span>{T(d.insight)}</div>
-          {d.model && <p className="zc-bmodel" data-testid="brain-model"><Icon name="sparkle" size={11} />{d.model}</p>}
+          {d.model && <p className="zc-bmodel" data-testid="brain-model"><Icon name="sparkle" size={11} />{d.model}{d.memory && <span className="zc-btag" data-testid="brain-memory-tag">MEMORY</span>}</p>}
         </>
       )}
     </section>

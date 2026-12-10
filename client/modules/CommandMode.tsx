@@ -14,6 +14,7 @@ import { formatLangTag } from '@zubaan/shared';
 import { HelpCard } from '../ui/HelpCard.js';
 import { Icon } from '../ui/Icon.js';
 import { LiveBrain, BRAIN_REPLAY_EVENT } from '../ui/LiveBrain.js';
+import { MemoryCard } from '../ui/MemoryCard.js';
 import { VisualCard, type VisualData } from '../ui/VisualCard.js';
 import { recordLatency } from '../voice/latencyStats.js';
 
@@ -554,7 +555,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
             <button type="button" role="tab" aria-selected={view === 'brain'} data-voice="cmd-view-brain" data-testid="cmd-view-brain" onClick={() => setView('brain')} className="zc-ghost zc-ghost-sm"><Icon name="cpu" size={12} />{T('viewBrain')}</button>
             <button type="button" role="tab" aria-selected={view === 'result'} data-voice="cmd-view-result" data-testid="cmd-view-result" onClick={() => setView('result')} className="zc-ghost zc-ghost-sm"><Icon name="monitor" size={12} />{T('viewResult')}</button>
           </div>
-          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} />{visual && <VisualCard visual={visual} language={language} onClose={() => setVisual(null)} />}</div>
+          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} />{visual && <VisualCard visual={visual} language={language} onClose={() => setVisual(null)} />}<MemoryCard language={language} /></div>
           <div ref={asideRef} id={panelHostId} className="zc-slot" aria-hidden="true" />
         </aside>
       </div>

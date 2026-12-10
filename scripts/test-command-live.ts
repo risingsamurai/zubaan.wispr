@@ -232,6 +232,36 @@ async function main() {
     await page.click('[data-testid="brain-toggle"]');
     await page.waitForTimeout(3500);
 
+    console.log('\n[4b] Memory: told only through the yes; forget only after the yes');
+    const mem = async () => ((await getJson('/api/memory').catch(() => ({ items: [] }))) as any).items as any[];
+    const m0 = await mem();
+    check('Memory card in the Command Center lists the remembered entries', (await page.locator('[data-testid="command-memory"] [data-testid="memory-item"]').count()) === Math.min(8, m0.length), `${m0.length} entries`);
+    owner('yaad rakho Ravi ko pocket wali shirt pasand hai');
+    const idm = call('memory_remember', { kind: 'preference', subject: 'Ravi', value: 'likes a shirt with a pocket' });
+    const rm = await waitResp(idm);
+    check('memory_remember only proposes (read-back names Ravi), nothing saved yet', rm?.response?.proposal === true && /Ravi/.test(String(rm?.response?.say)) && (await mem()).length === m0.length, String(rm?.response?.say));
+    check('Live Brain shows the MEMORY tag', (await page.locator('[data-testid="brain-memory-tag"]').count()) === 1, String(await page.locator('[data-testid="live-brain"]').getAttribute('data-replay')) + ' ' + (await page.locator('[data-testid="brain-node"][data-node="tool"]').innerText().catch(() => '?')));
+    speak(String(rm?.response?.say || '')); turnEnd();
+    await page.waitForTimeout(600);
+    owner('haan'); turnEnd();
+    let m1: any[] = [];
+    for (let i = 0; i < 40; i++) { m1 = await mem(); if (m1.length > m0.length) break; await sleep(150); }
+    const told = m1.find((x) => x.subject === 'Ravi' && /pocket/.test(x.value));
+    check('"haan" → the memory is saved as told', Boolean(told) && told.source === 'told', JSON.stringify(told || null));
+    await page.waitForTimeout(500);
+    const row = page.locator('[data-testid="memory-item"]', { hasText: 'pocket' });
+    check('the new entry appears on the Memory card (live update)', (await row.count()) === 1);
+    if (told && (await row.count()) === 1) {
+      await row.locator('[data-testid="memory-forget"]').click();
+      await page.waitForTimeout(500);
+      check('Forget only asks: still there, robot waits for "haan"', (await mem()).some((x) => x.id === told.id) && (await page.locator('[data-testid="command"]').getAttribute('data-robot')) === 'waiting');
+      owner('haan'); turnEnd();
+      let gone = false;
+      for (let i = 0; i < 40; i++) { if (!(await mem()).some((x) => x.id === told.id)) { gone = true; break; } await sleep(150); }
+      check('"haan" → forgotten', gone);
+    }
+    await page.waitForTimeout(800);
+
     console.log('\n[5] Number guard');
     await page.waitForTimeout(800);
     await page.evaluate(() => { (window as any).__zubaanUtteredLog.length = 0; });

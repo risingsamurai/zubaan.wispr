@@ -17,6 +17,7 @@ import { emitDataChange, setBroadcaster } from '../dataBus.js';
 import { detectShopQuestion, SAAKH_SHARE_DAYS } from '@zubaan/shared';
 import { modelStats } from '../providers/modelRouter.js';
 import { searchByMeaning } from '../search/meaning.js';
+import { applyMemoryProposal, listMemory, findMemory, resetDemoMemory } from '../memory.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -119,6 +120,21 @@ apiRouter.get('/models/stats', (_req, res) => res.json(modelStats()));
 apiRouter.get('/search', async (req, res) => {
   const r = await searchByMeaning(Number(req.query.owner_id || 1), String(req.query.q || ''));
   res.json(r);
+});
+
+// GET /api/memory — what Zubaan remembers (read only; not hash-chained)
+apiRouter.get('/memory', (req, res) => {
+  const ownerId = Number(req.query.owner_id || 1);
+  res.json({ items: listMemory(ownerId) });
+});
+
+// POST /api/memory/forget-proposal { id } — only PROPOSES the removal; it happens after the owner's yes (memory.forget)
+apiRouter.post('/memory/forget-proposal', (req, res) => {
+  const ownerId = Number(req.body?.owner_id || 1);
+  const m = findMemory(ownerId, req.body?.id);
+  if (!m) return res.status(404).json({ error: 'MEMORY_NOT_FOUND', message: 'That memory is not there any more.', next_step: 'Open the Memory card again.' });
+  const proposal = createProposal(ownerId, 'memory.forget', { memory_id: m.id, memory_kind: m.kind, memory_subject: m.subject, memory_value: m.value }, req.body?.language || null);
+  res.json({ proposal });
 });
 
 // GET /api/stats (Live counts for DeepTrace home)
@@ -314,6 +330,7 @@ apiRouter.post('/demo-data/clear', (req, res) => {
       DELETE FROM conversations;
       DELETE FROM customers;
     `);
+    try { db.exec('DELETE FROM owner_memory;'); } catch { /* table added by migration 011 */ }
 
     // Ensure default owner exists
     const hasOwner = db.prepare('SELECT id FROM owners WHERE id = 1').get();
@@ -339,6 +356,7 @@ apiRouter.post('/demo-data/clear', (req, res) => {
 apiRouter.post('/demo-data/seed', (req, res) => {
   try {
     seedData(true);
+    resetDemoMemory();
     setOwnerSetting('app_language', 'en-IN'); // demo reset: the app starts in English
     broadcastDataChange('data.seeded');
     res.json({ ok: true, message: 'Demo data load ho gaya.' });
@@ -367,6 +385,7 @@ apiRouter.post('/demo-reset', (req, res) => {
     DELETE FROM customers;
   `);
   seedData(true);
+  resetDemoMemory();
   setOwnerSetting('app_language', 'en-IN'); // demo reset: the app starts in English
   broadcastDataChange('data.reset');
   res.json({ success: true, message: 'Demo data reset successfully.' });
@@ -717,6 +736,11 @@ export function executeProposal(proposalId: number, ownerId: number) {
     db.prepare("UPDATE disputes SET status = 'resolved', resolved_at = ? WHERE id = ?").run(now, target.id);
     broadcastDataChange('dispute.resolved');
     return { dispute_resolved: true, dispute_id: target.id };
+  } else if (proposalRow.kind === 'memory.remember' || proposalRow.kind === 'memory.forget') {
+    // Memory is not hash-chained: an additive owner_memory row, saved or removed only here, after the yes.
+    const out = applyMemoryProposal(ownerId, proposalRow.kind, payload);
+    broadcastDataChange('memory.updated');
+    return out;
   } else if (proposalRow.kind === 'service.add') {
     // Real schema: service_entries hang off an asset, and the asset off the customer.
     // (The old insert named columns that do not exist and threw on "haan".)
