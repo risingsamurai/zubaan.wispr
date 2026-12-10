@@ -181,3 +181,12 @@ body {
 .zc-link.zc-active { stroke: rgba(45,212,191,.7); stroke-dasharray: 6 6; animation: zc-dash .8s linear infinite; }
 @keyframes zc-dash { to { stroke-dashoffset: -12; } }
 @media (prefers-reduced-motion: reduce) { .zc-link { animation: none !important; } }
+
+/* Home: one long row per feature (/0.x style) */
+.zr-row { grid-template-columns: 1fr; }
+@media (min-width: 768px) { .zr-row { grid-template-columns: 56px minmax(220px, 300px) minmax(0, 1fr) auto; } }
+.zr-row h3 { word-break: keep-all; overflow-wrap: normal; }
+.zr-muted { opacity: .62; }
+.zr-muted h3 { color: #a1a1aa; }
+.zr-wip { flex: none; padding: 1px 6px; border: 1px dashed rgba(255,255,255,.28); border-radius: 4px; font: 600 9.5px/1.5 ui-monospace, monospace; letter-spacing: .12em; color: #a1a1aa; white-space: nowrap; }
+.zr-row:focus-visible { outline: 2px solid #2DD4BF; outline-offset: -2px; }

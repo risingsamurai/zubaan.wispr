@@ -68,5 +68,5 @@ export * from './proposalCorrection.js';
 export * from './contactVoice.js';
 export * from './brandNames.js';
 export * from './langTag.js';
-export { HOME_FEATURES, type HomeFeature } from './homeFeatures.js';
+export { HOME_FEATURES, HOME_ROW_ORDER, HOME_ROW_STAT, homeRows, type HomeFeature } from './homeFeatures.js';
 export * from './sayExamples.js';

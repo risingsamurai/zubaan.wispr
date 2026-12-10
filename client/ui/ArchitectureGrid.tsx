@@ -21,7 +21,7 @@ const CARDS: ArchitectureCardData[] = [
     title: 'Understanding Layer',
     techLine: 'Rules router plus optional LLM',
     chips: ['Hinglish', 'Numbers', 'Dates'],
-    hoverText: 'Spoken amounts and dates like "dedh hazaar" and "4 din baad" become exact values.',
+    hoverText: 'Spoken amounts and dates like "one and a half thousand" or "in 4 days" become exact values, in every language.',
   },
   {
     number: '03',

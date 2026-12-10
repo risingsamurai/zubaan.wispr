@@ -19,7 +19,7 @@ import { voiceBus } from '../voice/bus.js';
 import { TopNav } from '../ui/TopNav.js';
 import { EditorialActionCard } from '../ui/EditorialActionCard.js';
 import { LiveDraftCard } from '../ui/LiveDraftCard.js';
-import { IntelligenceLayer, type ModuleRowData } from '../ui/IntelligenceLayer.js';
+import { FeatureRows } from '../ui/FeatureRows.js';
 import { ArchitectureGrid } from '../ui/ArchitectureGrid.js';
 import { VoiceTestPage } from '../voice/VoiceTestPage.js';
 import { PromiseLedger } from '../modules/PromiseLedger.js';
@@ -150,7 +150,7 @@ export const App: React.FC = () => {
   const [serverConfig, setServerConfig] = useState<any>({});
   const [lastFallbackReason, setLastFallbackReason] = useState<string | null>(null);
   const [lastRealProvider, setLastRealProvider] = useState<string | null>(null);
-  const [showHow, setShowHow] = useState(false);
+  const [showHow, setShowHow] = useState(true);
   const [showVoiceTrace, setShowVoiceTrace] = useState<boolean>(false);
   const [voiceTraces, setVoiceTraces] = useState<VoiceTraceEntry[]>([]);
   const [clarificationState, setClarificationState] = useState<{ question: string; options: string[] } | null>(null);
@@ -2249,48 +2249,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const moduleRows: ModuleRowData[] = [
-    {
-      id: 'promise-ledger', indexMarker: '/0.1', name: 'Promise Ledger',
-      description: 'Order, advance, balance and the customer\'s own "haan", with every version kept.',
-      giantValue: stats.openPromises, unitLabel: 'promises'
-    },
-    {
-      id: 'chainmind', indexMarker: '/0.2', name: 'ChainMind',
-      description: 'Links each order to the parts and tasks it depends on.',
-      giantValue: stats.itemsAtRisk, unitLabel: 'blocked'
-    },
-    {
-      id: 'futuresight', indexMarker: '/0.3', name: 'FutureSight',
-      description: 'Possible delays, with the reason, early enough to act.',
-      giantValue: stats.itemsAtRisk, unitLabel: 'anumaan'
-    },
-    {
-      id: 'visual-promise', indexMarker: '/0.4', name: 'VisualPromise',
-      description: 'Colour, cut and finish agreed before work begins.',
-      giantValue: 1, unitLabel: 'awaiting'
-    },
-    {
-      id: 'dispute-twin', indexMarker: '/0.5', name: 'DisputeTwin',
-      description: 'Both versions side by side, with recordings.',
-      giantValue: 1, unitLabel: 'open'
-    },
-    {
-      id: 'service-dna', indexMarker: '/0.6', name: 'ServiceDNA',
-      description: 'Every past repair, by customer and asset.',
-      giantValue: 1, unitLabel: 'records'
-    },
-    {
-      id: 'daily-hisaab', indexMarker: '/0.7', name: 'Daily Hisaab',
-      description: 'Real-time accounting ledger totaling advances collected, receivables and bookings.',
-      giantValue: stats.toCollect, unitLabel: '₹ to collect'
-    },
-    {
-      id: 'baatchet', indexMarker: '/0.8', name: 'Baatcheet',
-      description: 'One searchable slip per order — every owner statement and customer reply, in Hindi and English.',
-      giantValue: stats.openPromises, unitLabel: 'slips'
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-[#FAFAFA] font-sans antialiased selection:bg-white selection:text-black">
@@ -2415,42 +2373,14 @@ export const App: React.FC = () => {
               </div>
             </section>
 
-            <section className="px-6 md:px-12 pb-10" data-testid="home-features">
-              <h2 className="mb-4 text-xl font-semibold text-[var(--z-text,#F1F5F9)]">{tx("All features")} <span className="ml-2 font-mono text-xs text-[var(--z-muted,#94A3B8)]">{HOME_FEATURES.filter((f) => f.status === 'working').length} working · {HOME_FEATURES.filter((f) => f.status !== 'working').length} in progress</span></h2>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {HOME_FEATURES.map((f) => {
-                  const ready = f.status === 'working';
-                  const statVal = f.stat === 'open' ? String(stats.openPromises ?? 0) : f.stat === 'risk' ? String(stats.itemsAtRisk ?? 0) : f.stat === 'collect' ? `₹${(stats.toCollect ?? 0).toLocaleString('en-IN')}` : f.stat === 'week' ? String(stats.dueThisWeek ?? 0) : null;
-                  const statLabel = f.stat === 'open' ? tx("Open promises") : f.stat === 'risk' ? tx("Items at risk (anumaan)") : f.stat === 'collect' ? tx("To collect") : f.stat === 'week' ? tx("Due this week") : '';
-                  return (
-                    <article key={f.id} data-testid="home-feature-card" data-feature={f.id} data-status={f.status}
-                      className={`z-card flex flex-col gap-2 p-4 ${ready ? '' : 'grayscale border-dashed'}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 text-base font-semibold text-[var(--z-text,#F1F5F9)]"><span aria-hidden="true" className="text-[var(--z-accent,#2DD4BF)]"><Icon name={f.icon} size={18} /></span>{f.name}</div>
-                        <span className={`z-tag ${ready ? 'z-tag-ok' : ''}`}>{ready ? tx("Working") : tx("In progress")}</span>
-                      </div>
-                      <p className="text-sm text-[var(--z-muted,#94A3B8)]">{String(language).startsWith('en') ? f.line.en : f.line.hi}</p>
-                      {statVal != null && <p className="text-sm"><span className="z-num text-2xl text-[var(--z-text,#F1F5F9)]">{statVal}</span> <span className="text-xs text-[var(--z-muted,#94A3B8)]">{statLabel}</span></p>}
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                        <span className="truncate font-mono text-xs text-[var(--z-muted,#94A3B8)]" title="Say"><Icon name="mic" size={12} className="mr-1 inline" />“{sayExample(f.say, language)}”</span>
-                        <button type="button" data-voice={`home-feature-${f.id}`} disabled={!ready || !f.screen}
-                          onClick={() => { if (f.screen && f.screen !== 'home') navigateTo(f.screen as any); }}
-                          className="z-btn z-btn-secondary z-btn-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">{ready ? (f.screen && f.screen !== 'home' ? tx("Open") : tx("Here")) : tx("Not ready yet")}</button>
-                      </div>
-                    </article>
-                  );
-                })}
+            <FeatureRows stats={stats as any} language={language} highlightedRowId={highlightedRowId}
+              onOpen={(f) => { if (f.screen === 'command') openCommand(); else if (f.screen && f.screen !== 'home') navigateTo(f.screen as any); }} />
+            <section className="border-t border-[#1F1F1F] px-6 pt-8 md:px-12" data-testid="home-architecture">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-2xl font-semibold tracking-tight text-[#FAFAFA]">{tx("Kaise kaam karta hai")}</h2>
+                <button type="button" data-voice="home-how-toggle" onClick={() => setShowHow((v) => !v)} className="zc-ghost" aria-expanded={showHow}><Icon name={showHow ? 'x' : 'layers'} size={14} />{showHow ? tx("Chhupao") : tx("Dikhao")}</button>
               </div>
             </section>
-
-            <section className="px-6 md:px-12 pb-6">
-              <button type="button" data-voice="home-how-toggle" onClick={() => setShowHow((v) => !v)} className="z-btn z-btn-ghost">{showHow ? '▾' : '▸'} {tx("How it works")}</button>
-            </section>
-            <IntelligenceLayer
-              rows={moduleRows}
-              onSelect={(id) => navigateTo(id)}
-              highlightedRowId={highlightedRowId}
-            />
             {showHow && <ArchitectureGrid />}
 
             <footer className="px-6 md:px-12 py-12 border-t border-[#1F1F1F] flex flex-col sm:flex-row justify-between items-center text-xs text-[#8A8A8A]">

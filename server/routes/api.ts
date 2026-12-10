@@ -118,11 +118,33 @@ apiRouter.get('/stats', (req, res) => {
   const itemsAtRisk = (db.prepare("SELECT COUNT(*) as c FROM dependencies WHERE owner_id = ? AND status = 'delayed'").get(ownerId) as any)?.c || 0;
   const dueThisWeek = (db.prepare("SELECT COUNT(*) as c FROM commitments WHERE owner_id = ? AND delivery_date IS NOT NULL AND status != 'draft'").get(ownerId) as any)?.c || 0;
 
+  // per-feature row counts for the home rows (read only; a table that is missing counts as 0)
+  const n = (sql: string, ...a: unknown[]) => { try { return Number((db.prepare(sql).get(...a) as any)?.c) || 0; } catch { return 0; } };
+  const counts = {
+    orders: n("SELECT COUNT(*) as c FROM commitments WHERE owner_id = ? AND status != 'draft'", ownerId),
+    parts: n('SELECT COUNT(*) as c FROM dependencies WHERE owner_id = ?', ownerId),
+    specs: n('SELECT COUNT(*) as c FROM specs'),
+    disputes: n('SELECT COUNT(*) as c FROM disputes'),
+    service: n('SELECT COUNT(*) as c FROM service_entries'),
+    slips: n('SELECT COUNT(DISTINCT commitment_id) as c FROM slip_messages'),
+    products: n('SELECT COUNT(*) as c FROM products'),
+    contacts: n('SELECT COUNT(*) as c FROM contacts'),
+    events: n('SELECT COUNT(*) as c FROM events'),
+    deals: n('SELECT COUNT(*) as c FROM deal_sessions'),
+    cash: n('SELECT COUNT(*) as c FROM cash_entries'),
+    shares: n('SELECT COUNT(*) as c FROM saakh_shares'),
+    links: n('SELECT COUNT(*) as c FROM guest_tokens'),
+    requests: n('SELECT COUNT(*) as c FROM requests'),
+    calls: n('SELECT COUNT(*) as c FROM calls'),
+    settlements: n('SELECT COUNT(*) as c FROM settlements'),
+    memory: n('SELECT COUNT(*) as c FROM owner_memory WHERE owner_id = ?', ownerId),
+  };
   res.json({
     openPromises,
     toCollect: toCollect || 0,
     itemsAtRisk,
     dueThisWeek,
+    counts,
   });
 });
 

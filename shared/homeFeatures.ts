@@ -55,8 +55,47 @@ export const HOME_FEATURES: HomeFeature[] = [
   { id: 'voice-trace', row: 33, icon: '🔍', name: 'Voice trace', line: { en: 'What was heard, by which provider, how fast.', hi: 'Kya suna, kisne, kitni der mein.' }, status: 'working', say: 'Ctrl+Shift+D' },
   { id: 'demo-data', row: 34, icon: '🧰', name: 'Demo data', line: { en: 'Separate demo databases, marked with a badge.', hi: 'Alag demo data, badge ke saath.' }, status: 'working', say: 'npm run seed:demo-ravi' },
   { id: 'gemini-tts', row: 35, icon: '🔊', name: 'Gemini voice (TTS)', line: { en: 'Gemini voice when chosen in Settings; not checked with a key.', hi: 'Settings mein chuno to Gemini awaaz; key se jaancha nahi.' }, status: 'progress', screen: 'settings', say: 'settings kholo' },
+  { id: 'live-brain', row: 0, icon: 'cpu', name: 'Live Brain', line: { en: 'Each real step of a command: heard, checked, tool, database, screen, with times.', hi: 'Command ka har asli kadam: suna, jaancha, tool, database, screen, samay ke saath.' }, status: 'working', screen: 'command', say: 'show me how you work' },
+  { id: 'memory', row: 0, icon: 'archive', name: 'Memory', line: { en: 'Remembers usual items and names; it only suggests, never fills a write.', hi: 'Aam cheezein aur naam yaad rakhta hai; sirf sujhaav deta hai, khud kuch nahi bharta.' }, status: 'progress', say: 'kya yaad hai' },
   { id: 'gemini-live', row: 0, icon: '🤖', name: 'Zubaan Command (Gemini Live)', line: { en: 'Talk to Gemini Live; it opens screens with tools. Real mic not checked.', hi: 'Gemini Live se baat; tools se screen kholta hai. Asli mic par jaancha nahi.' }, status: 'progress', say: 'command kholo' },
   { id: 'pip', row: 0, icon: '🪟', name: 'Floating pill', line: { en: 'Not wired yet.', hi: 'Abhi joda nahi gaya.' }, status: 'progress', say: '–' },
   { id: 'errands', row: 0, icon: '👛', name: 'Errands (Kiski Jeb?)', line: { en: 'Maths and tests only; not built.', hi: 'Sirf hisaab aur test; bana nahi.' }, status: 'progress', say: '–' },
   { id: 'supplier', row: 0, icon: '📦', name: 'Supplier page, receptionist, Naap', line: { en: 'Not built.', hi: 'Bana nahi.' }, status: 'progress', say: '–' },
 ];
+
+/** Order of the home rows: the demo's working features first, then the other working ones, then the ones in progress. */
+export const HOME_ROW_ORDER = ['ledger', 'daily-hisaab', 'baatcheet', 'chainmind', 'futuresight', 'service-dna', 'visual', 'anuvaad', 'live-brain', 'memory'];
+
+/** The /api/stats number a row shows (a real DB count) and its unit. */
+export const HOME_ROW_STAT: Record<string, { key: string; unit: { en: string; hi: string }; money?: boolean }> = {
+  'home-stats': { key: 'openPromises', unit: { en: 'open orders', hi: 'khule order' } },
+  'voice-order': { key: 'counts.orders', unit: { en: 'orders', hi: 'order' } },
+  ledger: { key: 'toCollect', unit: { en: 'to collect', hi: 'lena baaki' }, money: true },
+  'order-detail': { key: 'counts.events', unit: { en: 'records', hi: 'record' } },
+  chainmind: { key: 'counts.parts', unit: { en: 'parts', hi: 'parts' } },
+  futuresight: { key: 'itemsAtRisk', unit: { en: 'at risk (anumaan)', hi: 'risk (anumaan)' } },
+  visual: { key: 'counts.specs', unit: { en: 'specs', hi: 'naap' } },
+  dispute: { key: 'counts.disputes', unit: { en: 'disputes', hi: 'vivaad' } },
+  'service-dna': { key: 'counts.service', unit: { en: 'entries', hi: 'entry' } },
+  'daily-hisaab': { key: 'dueThisWeek', unit: { en: 'with a due date', hi: 'tareekh wale' } },
+  baatcheet: { key: 'counts.slips', unit: { en: 'slips', hi: 'slip' } },
+  'shop-window': { key: 'counts.products', unit: { en: 'products', hi: 'product' } },
+  'shop-pages': { key: 'counts.requests', unit: { en: 'requests', hi: 'request' } },
+  galla: { key: 'counts.cash', unit: { en: 'cash rows', hi: 'galla entry' } },
+  'baat-pakki': { key: 'counts.deals', unit: { en: 'deals', hi: 'saude' } },
+  panch: { key: 'counts.settlements', unit: { en: 'settlements', hi: 'faisle' } },
+  phone: { key: 'counts.contacts', unit: { en: 'contacts', hi: 'contact' } },
+  'customer-link': { key: 'counts.links', unit: { en: 'links', hi: 'link' } },
+  'saakh-share': { key: 'counts.shares', unit: { en: 'shares', hi: 'share' } },
+  'hash-chain': { key: 'counts.events', unit: { en: 'events', hi: 'event' } },
+  memory: { key: 'counts.memory', unit: { en: 'entries', hi: 'yaad' } },
+};
+
+/** Home rows in display order. */
+export function homeRows(): HomeFeature[] {
+  const byId = new Map(HOME_FEATURES.map((f) => [f.id, f]));
+  const first = HOME_ROW_ORDER.map((id) => byId.get(id)).filter((f): f is HomeFeature => Boolean(f) && f!.status === 'working');
+  const rest = HOME_FEATURES.filter((f) => f.status === 'working' && !first.includes(f));
+  const progress = [...HOME_ROW_ORDER.map((id) => byId.get(id)).filter((f): f is HomeFeature => Boolean(f) && f!.status !== 'working'), ...HOME_FEATURES.filter((f) => f.status !== 'working' && !HOME_ROW_ORDER.includes(f.id))];
+  return [...first, ...rest, ...progress];
+}
