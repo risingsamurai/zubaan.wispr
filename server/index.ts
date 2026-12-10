@@ -16,6 +16,7 @@ import { commandRouter } from './routes/command.js';
 import { voiceRouter } from './routes/voice.js';
 import { attachCallStream } from './phoneCall.js';
 import { warmGemini } from './providers/gemini.js';
+import { syncVectors } from './search/meaning.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,6 +87,9 @@ app.get('*', (req, res) => {
 const server = app.listen(PORT, () => {
   console.log(`Zubaan server running on http://localhost:${PORT}`);
   void warmGemini();
+  // meaning search: embed orders that have no vector yet (backfill), then pick up new ones every minute
+  void syncVectors(1).catch(() => 0);
+  setInterval(() => { void syncVectors(1).catch(() => 0); }, 60_000).unref();
 });
 
 attachCallStream(server); // provider media streams at /api/calls/stream (Phone Karega)

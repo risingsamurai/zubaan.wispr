@@ -11,6 +11,21 @@ interface TestResult {
   details?: any;
 }
 
+const ModelStats: React.FC = () => {
+  const [m, setM] = React.useState<any>(null);
+  React.useEffect(() => { const load = () => fetch('/api/models/stats').then((r) => r.json()).then(setM).catch(() => {}); load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
+  return (
+    <div className="p-4 bg-[#111111] border border-[#1F1F1F] rounded space-y-2" data-testid="vt-models">
+      <span className="text-gray-400 font-bold block uppercase text-xs">Models used (server, since start)</span>
+      {m && <p className="text-gray-500">{Object.entries(m.chains || {}).map(([k, v]: any) => `${k}: ${v.join(' → ')}`).join('  |  ')}</p>}
+      <table className="w-full text-xs text-gray-300"><thead><tr className="text-gray-500"><th className="text-left">model</th><th className="text-left">task</th><th>ok</th><th>failed</th><th>p50</th><th>p90</th><th>state</th></tr></thead><tbody>
+        {(m?.models || []).map((r: any) => <tr key={r.model} data-model={r.model}><td>{r.model}</td><td>{r.task}</td><td className="text-center">{r.ok}</td><td className="text-center">{r.fail}</td><td className="text-center">{r.p50_ms ?? '–'}</td><td className="text-center">{r.p90_ms ?? '–'}</td><td className="text-center">{r.paused ? 'paused 5 min' : 'ok'}</td></tr>)}
+        {m && !m.models?.length && <tr><td colSpan={7} className="text-gray-500">No model calls yet.</td></tr>}
+      </tbody></table>
+    </div>
+  );
+};
+
 export const VoiceTestPage: React.FC = () => {
   const [results, setResults] = useState<TestResult[]>([]);
   const [running, setRunning] = useState(false);
@@ -290,6 +305,9 @@ export const VoiceTestPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Models: per-model calls, failures, p50/p90 and breaker state, from the server (no keys, no prompts) */}
+      <ModelStats />
 
       {/* Speed: p50/p90 from real events in this tab (actions, Command circles, "ruko") */}
       <div className="p-4 bg-[#111111] border border-[#1F1F1F] rounded space-y-2" data-testid="vt-latency">

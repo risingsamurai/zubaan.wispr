@@ -14,6 +14,8 @@ import { getPendingProposal } from '../assistant.js';
 import { executePlan } from '../brain/executor.js';
 import { classifyConfirmReply } from '../providers/geminiConfirm.js';
 import { voiceMode } from '../voiceMode.js';
+import { searchByMeaning, resolveReference } from '../search/meaning.js';
+import { STEP_RESULTS } from '../search/present.js';
 
 export const commandRouter = express.Router();
 export const commandStats = { classifierCalls: 0 };
@@ -54,7 +56,7 @@ const MODEL_COMPUTED_ARGS: Record<string, string[]> = { order_create: ['balance'
 const NOT_READY: Record<string, string> = { hi: 'Yeh abhi taiyaar nahi hai.', en: 'That is not ready yet.' };
 const WAITING: Record<string, string> = { hi: 'Pehle pichhli baat par haan ya nahi boliye.', en: 'Please say yes or no to the last one first.' };
 
-commandRouter.post('/command/tool', (req, res) => {
+commandRouter.post('/command/tool', async (req, res) => {
   const ownerId = Number(req.body?.owner_id || 1);
   const name = String(req.body?.name || '');
   const text = String(req.body?.text || '').slice(0, 500);
@@ -77,6 +79,10 @@ commandRouter.post('/command/tool', (req, res) => {
   if (!validation.valid) {
     return res.status(400).json({ tool_result: { ok: false, error: 'COMMAND_BAD_ARGS', say: lang === 'en' ? 'I could not use that. Please say it again.' : 'Yeh samajh nahi aaya, dobara boliye.', detail: validation.error, say_in: sayIn } });
   }
+  // meaning search runs here (async: embeddings); the executor then shapes the result like any other read
+  const st: any = validation.plan!.steps[0];
+  if (name === 'search_by_meaning') STEP_RESULTS.set(st, await searchByMeaning(ownerId, String(st.args?.query || '')));
+  if (name === 'resolve_reference') STEP_RESULTS.set(st, await resolveReference(ownerId, String(st.args?.name || '')));
   const execution = executePlan(validation.plan!, text, ownerId, { language: context.language, selectedCommitmentId: context.selected_commitment_id ?? null });
   const r: any = execution.results?.[0] || {};
   const say = String(r.proposal?.readback_text || r.spoken_reply || execution.overall_reply || '');

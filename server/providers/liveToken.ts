@@ -6,6 +6,7 @@
 // x-goog-api-key; the token is the response "name"; the browser passes it as access_token to
 // BidiGenerateContentConstrained.
 import { buildBrowserLiveSetup, buildCommandLiveSetup, liveCmdLang, liveVadFromEnv, APP_UNDERSTOOD_LANGS, liveLanguageCode, LIVE_BROWSER_MODEL_DEFAULT, LIVE_BROWSER_VOICE_DEFAULT, LIVE_CONSTRAINED_WS } from '@zubaan/shared';
+import { reportModel } from './modelRouter.js';
 import { commandLiveSystemText } from './brain-prompt.js';
 import { voiceMode } from '../voiceMode.js';
 
@@ -57,6 +58,7 @@ export async function mintLiveToken(
   };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const t0 = Date.now();
   try {
     const r = await doFetch(env.GEMINI_LIVE_TOKEN_URL || LIVE_TOKEN_URL_DEFAULT, {
       method: 'POST',
@@ -64,6 +66,7 @@ export async function mintLiveToken(
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
+    reportModel(model, r.ok, r.status, Date.now() - t0); // token mint per Live model (counts for /voice-test)
     if (!r.ok) {
       return { ok: false, status: 502, code: r.status === 429 ? 'LIVE_RATE_LIMIT' : 'LIVE_TOKEN_FAILED', message: `Gemini did not issue a voice token (HTTP ${r.status}).`, next_step: 'The browser voice is used for now. Check the key and quota.' };
     }
@@ -74,6 +77,7 @@ export async function mintLiveToken(
     }
     return { ok: true, token, model, voice, lang, wsUrl: env.GEMINI_BROWSER_LIVE_WS || LIVE_CONSTRAINED_WS, setup, expiresAt, mode, ...(cmdReply ? { reply: cmdReply.code } : {}) };
   } catch (e: any) {
+    reportModel(model, false, 0, Date.now() - t0);
     console.warn('[live-token] fetch failed:', e?.name, e?.cause?.code || '', String(e?.cause?.message || e?.message || '').slice(0, 120));
     return { ok: false, status: 502, code: e?.name === 'AbortError' ? 'LIVE_TOKEN_TIMEOUT' : 'LIVE_TOKEN_NETWORK', message: 'Could not reach Gemini for a voice token.', next_step: 'The browser voice is used for now. Check the internet connection.' };
   } finally {

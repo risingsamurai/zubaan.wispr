@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { commandTextTable, finalReplyText, liveCmdLang, DO_NOT_TRANSLATE, namesKept } from '@zubaan/shared';
 import { GEMINI_DEFAULT_MODEL } from './gemini.js';
+import { primaryModel, reportModel } from './modelRouter.js';
 import { dataDir } from '../db.js';
 
 const BASE_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta';
@@ -43,8 +44,10 @@ export async function commandUiText(langIn: string, fetchImpl: typeof fetch = fe
   if (!key) return { lang: lang.code, strings: en, reviewed: false, fallback: true, code: 'UI_TEXT_OFFLINE' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
+  const model = process.env.GEMINI_MODEL || primaryModel('lite') || GEMINI_DEFAULT_MODEL;
+  const t0 = Date.now();
   try {
-    const r = await fetchImpl(`${process.env.GEMINI_API_BASE || BASE_DEFAULT}/models/${process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL}:generateContent`, {
+    const r = await fetchImpl(`${process.env.GEMINI_API_BASE || BASE_DEFAULT}/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
@@ -54,6 +57,7 @@ export async function commandUiText(langIn: string, fetchImpl: typeof fetch = fe
       }),
       signal: ctrl.signal,
     });
+    reportModel(model, r.ok, r.status, Date.now() - t0);
     if (!r.ok) return { lang: lang.code, strings: en, reviewed: false, fallback: true, code: r.status === 429 ? 'UI_TEXT_RATE_LIMIT' : 'UI_TEXT_UPSTREAM' };
     const j: any = await r.json();
     const out = JSON.parse(finalReplyText(j?.candidates?.[0]?.content?.parts) || '{}');

@@ -4,7 +4,7 @@
 import React from 'react';
 import { Icon } from './Icon.js';
 
-export interface VisualItem { label: string; value?: number; money?: boolean; date?: string | null; sub?: string }
+export interface VisualItem { label: string; value?: number; money?: boolean; date?: string | null; sub?: string; tag?: string }
 export interface VisualData { kind: 'bar' | 'timeline' | 'list' | 'card' | 'compare'; topic: string; title: { en: string; hi: string }; items: VisualItem[]; source: string }
 
 const LABEL_EN: Record<string, { en: string; hi: string }> = {
@@ -49,7 +49,7 @@ export const VisualCard: React.FC<{ visual: VisualData; language: string; onClos
       {items.length > 0 && visual.kind === 'list' && (
         <ul className="zc-vlist">
           {items.map((it, i) => (
-            <li key={i} data-testid="visual-item"><span className="zc-vlab">{it.label}</span>{it.sub && <span className="zc-vsub">{it.sub}</span>}<span className="zc-vval">{it.date ? fmtDate(it.date, en) : fmtVal(it)}</span></li>
+            <li key={i} data-testid="visual-item"><span className="zc-vlab">{it.label}</span>{it.sub && <span className="zc-vsub">{it.sub}</span>}{it.tag && <span className="zc-vtag" data-testid="visual-tag">{it.tag}</span>}<span className="zc-vval">{it.date ? fmtDate(it.date, en) : fmtVal(it)}</span></li>
           ))}
         </ul>
       )}

@@ -12,6 +12,7 @@ import { migration007 } from './migrations/007-galla.js';
 import { migration008 } from './migrations/008-baat-pakki.js';
 import { migration009 } from './migrations/009-panch.js';
 import { migration010 } from './migrations/010-owner-settings.js';
+import { migration011 } from './migrations/011-vectors-memory.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,6 +53,7 @@ export function initDb() {
   migration008(db);
   migration009(db);
   migration010(db);
+  migration011(db);
 }
 
 /** One owner setting (owner_settings); null when never set. */

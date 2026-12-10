@@ -212,3 +212,4 @@ body {
 .zc-vcard { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 8px 0 0; }
 .zc-vcard dt { font: 600 9.5px ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.5); }
 .zc-vcard dd { margin: 2px 0 0; font: 600 16px ui-monospace, monospace; color: #fff; }
+.zc-vtag { flex: none; padding: 0 5px; border: 1px solid rgba(45,212,191,.4); border-radius: 4px; font: 600 9.5px/1.5 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #99f6e4; white-space: nowrap; }

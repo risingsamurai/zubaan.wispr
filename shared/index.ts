@@ -70,3 +70,4 @@ export * from './brandNames.js';
 export * from './langTag.js';
 export { HOME_FEATURES, HOME_ROW_ORDER, HOME_ROW_STAT, homeRows, type HomeFeature } from './homeFeatures.js';
 export * from './sayExamples.js';
+export { transliterateDevanagari, levenshteinDistance } from './resolver.js';

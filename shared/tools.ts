@@ -343,6 +343,20 @@ export const CORE_TOOLS: ToolDefinition[] = [
     actionId: 'promise-ledger.filter',
   },
   {
+    name: 'search_by_meaning',
+    description: 'Find orders by meaning when the owner describes them loosely ("the blue kurta one", "Sharmaji ka silk wala"). Returns up to 5 orders marked strong or possible. It only finds; it never changes anything.',
+    kind: 'read',
+    consequential: false,
+    parameters: { type: 'object', properties: { query: { type: 'string', description: 'The owner\'s words describing the order or customer.' } }, required: ['query'] },
+  },
+  {
+    name: 'resolve_reference',
+    description: 'Turn a spoken customer name into one customer (exact, transliteration, spelling, the owner\'s nicknames, then meaning). If two are close it returns candidates: then ask the owner which one. It only finds.',
+    kind: 'read',
+    consequential: false,
+    parameters: { type: 'object', properties: { name: { type: 'string', description: 'The name as the owner said it.' } }, required: ['name'] },
+  },
+  {
     name: 'show_visual',
     description: 'Draw a small chart or card in the Command Center from the database: kind bar|timeline|list|card|compare, topic balances|due_dates|risk|parts|customer. Use customer_name for a card, and customer_name plus other_name for compare. Every number and date is filled in by code.',
     kind: 'read',

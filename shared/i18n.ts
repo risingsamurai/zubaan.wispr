@@ -708,7 +708,7 @@ export type VoiceAckKey =
   | 'draftReady' | 'waitHaan' | 'notUnderstood' | 'notUnderstoodHint'
   | 'brainFallback' | 'stopped' | 'stepsSkipped' | 'noHistory' | 'notFound'
   | 'riskCount' | 'toCollect' | 'whichOne' | 'askName'
-  | 'langSwitched' | 'trySay' | 'orWord' | 'visualShown' | 'visualEmpty';
+  | 'langSwitched' | 'trySay' | 'orWord' | 'visualShown' | 'visualEmpty' | 'searchFound' | 'searchNone' | 'resolvedTo';
 
 export type VoiceAckLang = 'hi' | 'en' | 'kn' | 'mr';
 
@@ -740,6 +740,9 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     riskCount: '{n} order risk mein (anumaan)',
     visualShown: '{name}: {n} cheezein screen par',
     visualEmpty: '{name}: abhi kuch nahi',
+    searchFound: '{n} mile: {name}',
+    searchNone: 'Aisa koi order nahi mila',
+    resolvedTo: '{name}',
     toCollect: 'Kul {n} rupaye baaki',
     whichOne: 'Kaun sa {name}?',
     askName: 'Grahak ka naam boliye.',
@@ -772,6 +775,9 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     riskCount: '{n} orders may slip',
     visualShown: '{name}: {n} items on screen',
     visualEmpty: '{name}: nothing yet',
+    searchFound: 'Found {n}: {name}',
+    searchNone: 'No matching order found',
+    resolvedTo: '{name}',
     toCollect: '{n} rupees to collect',
     whichOne: 'Which {name}?',
     askName: 'Please say the customer name.',
@@ -804,6 +810,9 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     riskCount: '{n} ಆರ್ಡರ್ ಅಪಾಯದಲ್ಲಿ (ಅಂದಾಜು)',
     visualShown: '{name}: {n} ಐಟಂ ಪರದೆಯ ಮೇಲೆ',
     visualEmpty: '{name}: ಇನ್ನೂ ಏನೂ ಇಲ್ಲ',
+    searchFound: '{n} ಸಿಕ್ಕಿತು: {name}',
+    searchNone: 'ಅಂತಹ ಆರ್ಡರ್ ಸಿಗಲಿಲ್ಲ',
+    resolvedTo: '{name}',
     toCollect: 'ಒಟ್ಟು {n} ರೂಪಾಯಿ ಬಾಕಿ',
     whichOne: 'ಯಾವ {name}?',
     askName: 'ಗ್ರಾಹಕರ ಹೆಸರು ಹೇಳಿ.',
@@ -836,6 +845,9 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     riskCount: '{n} ऑर्डर धोक्यात (अंदाज)',
     visualShown: '{name}: {n} गोष्टी स्क्रीनवर',
     visualEmpty: '{name}: अजून काही नाही',
+    searchFound: '{n} सापडले: {name}',
+    searchNone: 'असा ऑर्डर सापडला नाही',
+    resolvedTo: '{name}',
     toCollect: 'एकूण {n} रुपये बाकी',
     whichOne: 'कोणता {name}?',
     askName: 'ग्राहकाचे नाव सांगा.',

@@ -6,6 +6,8 @@ import { createProposal, generateReadbackText, normalizeReadbackLang } from '../
 import { executeSlipTool, SLIP_TOOLS } from './slipTools.js';
 import { answerShopQuestion } from '../shopQueries.js';
 import { buildVisual } from './visual.js';
+import { basicSearch, resolveReferenceSync } from '../search/meaning.js';
+import { searchStepResult, resolveStepResult, STEP_RESULTS } from '../search/present.js';
 
 const SHOP_TOOLS = new Set(['customer_balance', 'order_status', 'orders_due', 'earnings', 'at_risk_orders', 'open_disputes']);
 
@@ -175,6 +177,22 @@ export function executePlan(
     }
 
     // ── Reads answered from the database, spoken from templates ──
+    // meaning search: the synchronous executor uses the code-only steps (keyword search, exact/spelling/alias names);
+    // the Command Center route runs the embedding search first and hands its result over in STEP_RESULTS
+    if (tool === 'search_by_meaning') {
+      const a = (step.args || {}) as any;
+      const r = (STEP_RESULTS.get(step as object) as any) || { query: String(a.query || ''), mode: 'basic', model: null, hits: basicSearch(ownerId, String(a.query || '')), ms: 0 };
+      const out: any = searchStepResult(step, r, planLang, ownerLang);
+      report.results.push(out); report.overall_reply = out.spoken_reply;
+      continue;
+    }
+    if (tool === 'resolve_reference') {
+      const a = (step.args || {}) as any;
+      const out: any = resolveStepResult(step, (STEP_RESULTS.get(step as object) as any) || resolveReferenceSync(ownerId, String(a.name || '')), planLang);
+      report.results.push(out); report.overall_reply = out.spoken_reply;
+      continue;
+    }
+
     if (tool === 'show_visual') {
       const a = (step.args || {}) as Record<string, unknown>;
       const visual = buildVisual(ownerId, a.kind, a.topic, a.customer_name, a.other_name);

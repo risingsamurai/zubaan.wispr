@@ -15,6 +15,8 @@ import { computeSaakh, shareSnapshot, clampMonths } from '../saakh.js';
 import { isDemoDb } from '../db.js';
 import { emitDataChange, setBroadcaster } from '../dataBus.js';
 import { detectShopQuestion, SAAKH_SHARE_DAYS } from '@zubaan/shared';
+import { modelStats } from '../providers/modelRouter.js';
+import { searchByMeaning } from '../search/meaning.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -108,6 +110,15 @@ apiRouter.get('/stream', (req, res) => {
   req.on('close', () => {
     sseClients.delete(sendEvent);
   });
+});
+
+// GET /api/models/stats — per-model counts, p50/p90 and breaker state (no keys, no prompts)
+apiRouter.get('/models/stats', (_req, res) => res.json(modelStats()));
+
+// GET /api/search?q= — meaning search (or basic keyword search without a key); finds only, changes nothing
+apiRouter.get('/search', async (req, res) => {
+  const r = await searchByMeaning(Number(req.query.owner_id || 1), String(req.query.q || ''));
+  res.json(r);
 });
 
 // GET /api/stats (Live counts for DeepTrace home)

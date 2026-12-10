@@ -174,6 +174,14 @@ async function main() {
     check('the chart closes (cmd-visual-close)', (await page.locator('[data-testid="command-visual"]').count()) === 0);
     turnEnd();
     await page.waitForTimeout(300);
+    owner('woh Ravi wala order dhoondo');
+    const ids = call('search_by_meaning', { query: 'Ravi shirt' });
+    const rs = await waitResp(ids);
+    await page.waitForTimeout(300);
+    const sTags = await page.locator('[data-testid="command-visual"][data-topic="search"] [data-testid="visual-tag"]').allInnerTexts();
+    check('search_by_meaning finds Ravi\'s order and marks it (mock key: basic search, tagged)', rs?.response?.ok === true && sTags.length > 0 && sTags.every((t) => /basic|saadhi/i.test(t)), JSON.stringify(sTags));
+    await page.click('[data-testid="command-visual-close"]').catch(() => {});
+    turnEnd(); await page.waitForTimeout(300);
     owner('Ravi ka order kholo, nahi nahi, hisaab wala');
     const idc1 = call('nav_open', { target: 'promise-ledger' }); await waitResp(idc1);
     const idc2 = call('nav_open', { target: 'daily-hisaab' }); await waitResp(idc2);
