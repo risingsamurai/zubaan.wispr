@@ -49,6 +49,10 @@ export function liveCmdLang(code: string | null | undefined): CommandLiveLang | 
 }
 
 /** "Tamil", "तमिल", "ta" → the language. */
+export function liveCmdLangByLive(live: string): CommandLiveLang | null {
+  return COMMAND_LANGS.find((l) => l.live === live) || null;
+}
+
 export function langByName(word: string): CommandLiveLang | null {
   const w = String(word || '').trim().toLowerCase();
   return COMMAND_LANGS.find((l) => l.names.includes(w) || l.code === w) || null;
@@ -68,6 +72,26 @@ export function transcriptFitsInput(text: string, inputCode: string): boolean {
     if (!allowed.some((s) => new RegExp(`\\p{Script=${s}}`, 'u').test(ch))) return false;
   }
   return true;
+}
+
+/**
+ * Gemini-only app language: ONE setting (appLanguage) for the screen and her voice. She understands any of these
+ * (and Hinglish) whatever the app language is; speech in any other script is never run.
+ */
+export const APP_UNDERSTOOD_LANGS = ['hi', 'en', 'kn', 'mr', 'ta'] as const;
+export function transcriptFitsAny(text: string, codes: readonly string[]): boolean {
+  return codes.some((c) => transcriptFitsInput(text, c));
+}
+/** Her confirmation after an app-language switch, in the NEW language (kn, mr, ta lines: unreviewed translations). */
+export function appLangSwitchLine(code: string): string {
+  const L: Record<string, string> = {
+    hi: 'Theek hai, ab Hindi mein baat karte hain.',
+    en: 'Okay, English from now on.',
+    kn: 'ಸರಿ, ಈಗ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡೋಣ.',
+    mr: 'ठीक आहे, आता मराठीत बोलूया.',
+    ta: 'சரி, இனி தமிழில் பேசலாம்.',
+  };
+  return L[code] || L.en;
 }
 
 // ── Language switch by voice (local fast path; Gemini can also call set_language) ──
@@ -142,10 +166,29 @@ export function isCommandServerTool(name: string): boolean {
   return (COMMAND_LIVE_TOOLS as readonly string[]).includes(name);
 }
 
-export type LiveDeclaration = GeminiFunctionDeclaration & { behavior: 'BLOCKING' };
+export type LiveDeclaration = GeminiFunctionDeclaration & { behavior: 'BLOCKING' | 'NON_BLOCKING' };
 
-/** Function declarations for the Live setup. BLOCKING: the model waits for the app's real result. */
-export function commandToolDeclarations(): LiveDeclaration[] {
+/**
+ * Reads and page moves that may run while she keeps talking ("Ravi ka order khol rahi hoon…"): NON_BLOCKING, their
+ * result comes back with scheduling WHEN_IDLE (she says it when she is done with the current sentence). Writes,
+ * ui_press, report_owner_reply, stop, end_session and set_language stay BLOCKING: she waits for the app's real result.
+ */
+export const NON_BLOCKING_TOOLS = [
+  'nav_open', 'nav_back', 'order_open',
+  'read_order_lookup', 'read_balance_summary', 'read_due_this_week', 'read_order_history',
+  'read_blocked_orders', 'read_risk_list', 'read_daily_hisaab', 'read_latest_customer_clip',
+  'list_slips', 'search_slips', 'open_slip', 'get_slip_summary', 'latest_customer_reply',
+  'ui_search', 'ui_scroll', 'read_screen', 'show_visual',
+] as const;
+
+/** Function declarations for the Live setup. BLOCKING: the model waits for the app's real result; with asyncReads the
+ *  NON_BLOCKING_TOOLS let her keep talking while they run. */
+export function commandToolDeclarations(asyncReads = false): LiveDeclaration[] {
+  const nb = (d: LiveDeclaration): LiveDeclaration => (asyncReads && (NON_BLOCKING_TOOLS as readonly string[]).includes(d.name) ? { ...d, behavior: 'NON_BLOCKING' } : d);
+  return commandToolDeclarationsBlocking().map(nb);
+}
+
+function commandToolDeclarationsBlocking(): LiveDeclaration[] {
   const langCodes = COMMAND_LANGS.map((l) => l.code);
   const fromRegistry = COMMAND_LIVE_TOOLS.map((name) => {
     const t = toolRegistry.get(name);
@@ -196,6 +239,28 @@ export interface CommandSetupOptions {
   reply: string;       // our code
   systemText: string;  // from server/providers/brain-prompt.ts
   resumeHandle?: string | null;
+  /** server VAD (realtimeInputConfig.automaticActivityDetection); from server/.env, see .env.example */
+  vad?: LiveVadOptions | null;
+  /** reads and page moves NON_BLOCKING (talk while acting) */
+  asyncReads?: boolean;
+  /** Gemini-only: every language she understands (input transcription); default: only the input language */
+  understand?: readonly string[];
+}
+
+export interface LiveVadOptions { silenceDurationMs?: number; prefixPaddingMs?: number; startOfSpeechSensitivity?: 'START_SENSITIVITY_HIGH' | 'START_SENSITIVITY_LOW'; endOfSpeechSensitivity?: 'END_SENSITIVITY_HIGH' | 'END_SENSITIVITY_LOW' }
+
+/** VAD from env: LIVE_VAD_SILENCE_MS, LIVE_VAD_PREFIX_MS, LIVE_VAD_START (high|low), LIVE_VAD_END (high|low). Unset → the
+ *  tuned defaults: 700 ms of quiet ends a turn (the server default is about 800 ms), 300 ms prefix, LOW end sensitivity
+ *  so a thinking pause ("Ravi ka… haan, 500") does not cut in, HIGH start sensitivity so barge-in is quick. */
+export function liveVadFromEnv(env: Record<string, string | undefined>): LiveVadOptions {
+  const num = (v: string | undefined, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) && v !== '' && v != null ? Math.max(lo, Math.min(hi, Math.round(n))) : d; };
+  const sens = (v: string | undefined, d: 'HIGH' | 'LOW') => (String(v || '').toUpperCase() === 'HIGH' ? 'HIGH' : String(v || '').toUpperCase() === 'LOW' ? 'LOW' : d);
+  return {
+    silenceDurationMs: num(env.LIVE_VAD_SILENCE_MS, 700, 200, 3000),
+    prefixPaddingMs: num(env.LIVE_VAD_PREFIX_MS, 300, 20, 1000),
+    startOfSpeechSensitivity: `START_SENSITIVITY_${sens(env.LIVE_VAD_START, 'HIGH')}` as LiveVadOptions['startOfSpeechSensitivity'],
+    endOfSpeechSensitivity: `END_SENSITIVITY_${sens(env.LIVE_VAD_END, 'LOW')}` as LiveVadOptions['endOfSpeechSensitivity'],
+  };
 }
 
 export function buildCommandLiveSetup(o: CommandSetupOptions) {
@@ -213,12 +278,26 @@ export function buildCommandLiveSetup(o: CommandSetupOptions) {
       thinkingConfig: { includeThoughts: false },
     },
     systemInstruction: { parts: [{ text: `${o.systemText}\nThe owner speaks ${input.name}. Reply in ${reply.name} unless the owner asks for another language.` }] },
-    tools: [{ functionDeclarations: commandToolDeclarations() }],
-    inputAudioTranscription: { languageCodes: [input.live] },
+    tools: [{ functionDeclarations: commandToolDeclarations(Boolean(o.asyncReads)) }],
+    inputAudioTranscription: { languageCodes: o.understand?.length ? [...new Set([input.live, ...o.understand.map((c) => liveCmdLang(c)?.live).filter(Boolean) as string[]])] : [input.live] },
+    ...(o.vad ? { realtimeInputConfig: { automaticActivityDetection: { disabled: false, ...o.vad } } } : {}),
     outputAudioTranscription: {},
     sessionResumption: o.resumeHandle ? { handle: o.resumeHandle } : {},
     contextWindowCompression: { slidingWindow: {} },
   };
+}
+
+// ── Self-echo ──
+const echoWords = (t: string) => t.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+/**
+ * Is this "owner" transcription really Zubaan's own voice coming back through the speakers? True when, while she is
+ * speaking, at least 2 words were heard and 80% or more of them are words she has just said. Browser echo
+ * cancellation is on as well; this is the second check for laptop speakers.
+ */
+export function isSelfEcho(heardPiece: string, herRecentSpeech: string): boolean {
+  const h = echoWords(heardPiece); if (h.length < 2) return false;
+  const said = new Set(echoWords(herRecentSpeech)); if (!said.size) return false;
+  return h.filter((w) => said.has(w)).length / h.length >= 0.8;
 }
 
 // ── Number guard ──

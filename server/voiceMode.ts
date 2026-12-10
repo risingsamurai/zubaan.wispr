@@ -4,6 +4,6 @@
 //   hybrid: the older behaviour (browser voice / recognizer and the Classic brain step in when Gemini is not there).
 export type VoiceMode = 'gemini_only' | 'hybrid';
 
-export function voiceMode(): VoiceMode {
-  return String(process.env.ZUBAAN_VOICE_MODE || '').trim().toLowerCase() === 'hybrid' ? 'hybrid' : 'gemini_only';
+export function voiceMode(env: NodeJS.ProcessEnv = process.env): VoiceMode {
+  return String(env.ZUBAAN_VOICE_MODE || '').trim().toLowerCase() === 'hybrid' ? 'hybrid' : 'gemini_only';
 }

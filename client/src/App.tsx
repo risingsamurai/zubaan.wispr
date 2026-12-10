@@ -36,7 +36,7 @@ import { CommandMode, commandController, emitCommandEvent } from '../modules/Com
 import { recordLatency } from '../voice/latencyStats.js';
 import { parseContactVoice, contactReadback, isExactConfirmPhrase, classifyReplyOffline, type ContactVoice } from '@zubaan/shared';
 import { decideLiveOwnerReply, COMMAND_FEATURES, type LiveOwnerDecision } from '@zubaan/shared';
-import { COMMAND_OPEN, commandText, isCommandClientTool, liveCmdLang, parseLanguageSwitch, langSwitchLine, type CommandToolResult, type LangSwitch, detectLineLang, formatLangTag, HOME_FEATURES } from '@zubaan/shared';
+import { COMMAND_OPEN, commandText, isCommandClientTool, liveCmdLang, parseLanguageSwitch, langSwitchLine, appLangSwitchLine, type CommandToolResult, type LangSwitch, detectLineLang, formatLangTag, HOME_FEATURES } from '@zubaan/shared';
 import type { CommandModeHooks } from '../voice/liveVoice.js';
 import { Galla, gallaController } from '../modules/Galla.js';
 import { BaatPakki, dealController, DEAL_TRACE_EVENT } from '../modules/BaatPakki.js';
@@ -1111,6 +1111,12 @@ export const App: React.FC = () => {
   applyCommandLanguageRef.current = (sw: LangSwitch) => {
     const prev = cmdLangsRef.current;
     const next = { ...prev };
+    // Gemini-only: ONE app language for the screen and her voice; any of input/reply/screen asked sets all three
+    const appSwitchAt = performance.now();
+    if (geminiOnlyRef.current) {
+      const want = [sw.reply, sw.screen, sw.input].map((c) => (c ? liveCmdLang(c) : null)).find(Boolean);
+      if (want) sw = { input: want.code, reply: want.code, screen: want.code };
+    }
     if (sw.input && liveCmdLang(sw.input)) next.input = liveCmdLang(sw.input)!.code;
     if (sw.reply && liveCmdLang(sw.reply)) next.reply = liveCmdLang(sw.reply)!.code;
     if (sw.screen && liveCmdLang(sw.screen)) next.screen = liveCmdLang(sw.screen)!.code;
@@ -1124,13 +1130,16 @@ export const App: React.FC = () => {
       const t0 = performance.now();
       const tick = () => {
         const ear = recognizerRef.current;
-        if (!ear || !commandOpenRef.current) return;
+        if (!ear || (!commandOpenRef.current && !geminiOnlyRef.current)) return;
         if (ear.live.isPlaying() && performance.now() - t0 < 4000) { setTimeout(tick, 100); return; }
         ear.setCommand({ input: next.input, reply: next.reply, hooks: commandHooksRef.current }, { resume: true });
+        // switch time: from the request to the new session being live (resumed)
+        const until = () => { if (recognizerRef.current?.live.isReady()) { const ms = Math.round(performance.now() - appSwitchAt); (window as any).__zubaanLangSwitchMs = ms; emitCommandEvent({ type: 'language-switched', ms, lang: next.reply }); } else if (performance.now() - appSwitchAt < 15000) setTimeout(until, 50); };
+        setTimeout(until, 50);
       };
       setTimeout(tick, 300);
     }
-    return { ok: true, say: langSwitchLine(languageRef.current, next) };
+    return { ok: true, say: geminiOnlyRef.current ? appLangSwitchLine(next.reply) : langSwitchLine(languageRef.current, next) };
   };
 
   runCommandToolRef.current = async (call, heard) => {
@@ -1160,7 +1169,7 @@ export const App: React.FC = () => {
           result = await applyOwnerDecisionRef.current(d);
         }
         else if (call.name === 'read_screen') {
-          const root = (document.querySelector('[data-testid="command-panel"]') as HTMLElement | null) || (document.querySelector('main') as HTMLElement | null) || document.body;
+          const root = (document.querySelector('[data-screen-host]') as HTMLElement | null) || document.body;
           const text = (root.innerText || '').replace(/\s+\n/g, '\n').replace(/\n{2,}/g, '\n').trim().slice(0, 1500);
           result = { ok: true, say: '', data: { screen: currentScreenRef.current, screen_text: text } };
         }

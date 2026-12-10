@@ -8,7 +8,7 @@
 //   - If a number in what it said differs from the line, speak() reports numbersOk=false and the
 //     Speaker re-says the line in the device voice.
 //   - Thought parts are dropped (liveAudioParts) and model text is never shown.
-import { liveAudioParts, spokenNumbersMatch, sayTurn, LIVE_TURN_TOOL, LIVE_IN_RATE, LIVE_OUT_RATE, numberGuard, transcriptFitsInput, languageLeadIn, TOOLS_ALLOWED_WHILE_HOLDING, liveLanguageCode, type LiveLang, type CommandToolResult } from '@zubaan/shared';
+import { liveAudioParts, spokenNumbersMatch, sayTurn, LIVE_TURN_TOOL, LIVE_IN_RATE, LIVE_OUT_RATE, numberGuard, isSelfEcho, transcriptFitsInput, transcriptFitsAny, liveCmdLangByLive, languageLeadIn, TOOLS_ALLOWED_WHILE_HOLDING, liveLanguageCode, type LiveLang, type CommandToolResult } from '@zubaan/shared';
 
 /** Command Center mode: Gemini operates the app through tools (shared/commandLive.ts). */
 export interface CommandModeHooks {
@@ -117,6 +117,13 @@ export class LiveVoiceEngine {
   private cmd: CommandModeHooks | null = null;
   private turn = { heard: '', spoken: '', barge: '', lines: [] as string[], tools: 0, suppressed: false, ownerSpoke: false, flagged: false, langChecked: false, langWrong: false, replyReported: false, extraAllowed: [] as string[] };
   private toolChain: Promise<void> = Promise.resolve();
+  /** tools declared NON_BLOCKING in this session's setup (their response gets scheduling WHEN_IDLE) */
+  private nonBlocking = new Set<string>();
+  /** transcriptions dropped as her own voice coming back (self-echo) */
+  public echoIgnored = 0;
+  /** languages this session transcribes (Gemini-only: every enabled language); speech in another script is never run */
+  private understood: string[] = [];
+  private fitsUnderstood(text: string): boolean { return transcriptFitsInput(text, this.input) || transcriptFitsAny(text, this.understood); }
   public voice = '';
   public model = '';
   public lastError: string | null = null;
@@ -209,6 +216,8 @@ export class LiveVoiceEngine {
         return;
       }
       this.ws = ws;
+      this.understood = ((tok.setup?.inputAudioTranscription?.languageCodes || []) as string[]).map((c) => liveCmdLangByLive(c)?.code || '').filter(Boolean);
+      this.nonBlocking = new Set(((tok.setup?.tools?.[0]?.functionDeclarations || []) as Array<{ name: string; behavior?: string }>).filter((d) => d.behavior === 'NON_BLOCKING').map((d) => d.name));
       ws.onopen = () => ws.send(JSON.stringify({ setup: tok.setup }));
       ws.onmessage = async (ev) => {
         let m: any;
@@ -359,7 +368,7 @@ export class LiveVoiceEngine {
             this.turn.suppressed = true;
             this.stopPlayback();
             result = { ok: false, say: '', error: 'WAITING_FOR_OWNER' };
-          } else if (heard && this.input && !transcriptFitsInput(heard, this.input)) {
+          } else if (heard && this.input && !this.fitsUnderstood(heard)) {
             this.turn.suppressed = true;
             this.stopPlayback();
             hooks.onWrongScript?.(heard);
@@ -371,7 +380,9 @@ export class LiveVoiceEngine {
           // read_screen: the screen's own (code-made) text may be quoted; its numbers are allowed, but never required
           const screenText = (result.data as any)?.screen_text;
           if (typeof screenText === 'string' && screenText) this.turn.extraAllowed.push(screenText);
-          this.send({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response: result }] } });
+          // a NON_BLOCKING tool (talk while acting): she says the result when her current sentence is done
+          const response = this.nonBlocking.has(call.name) ? { ...result, scheduling: 'WHEN_IDLE' } : result;
+          this.send({ toolResponse: { functionResponses: [{ id: call.id, name: call.name, response }] } });
         });
       }
     }
@@ -381,7 +392,10 @@ export class LiveVoiceEngine {
       this.stopPlayback();
       this.finishSay({ interrupted: true });
     }
-    if (sc.inputTranscription?.text) {
+    // her own voice heard back through the speakers is not the owner (echo cancellation is on too)
+    const echo = !!sc.inputTranscription?.text && (this.sources.length > 0 || !!this.turn.spoken) && isSelfEcho(this.turn.barge + String(sc.inputTranscription.text), this.turn.spoken.slice(-240));
+    if (echo) this.echoIgnored++;
+    if (sc.inputTranscription?.text && !echo) {
       const piece = String(sc.inputTranscription.text);
       // The owner talks over Zubaan: what they say from here on is checked on its own (barge-in / "ruko").
       const overSpeech = this.sources.length > 0 || !!this.turn.spoken || !!this.say?.started;
@@ -456,7 +470,7 @@ export class LiveVoiceEngine {
           hooks.onOwnerLine?.(heard, true);
           // The app's own paths: a reply to a pending write, a turn Gemini did not act on, or speech in another script.
           if ((hooks.isHolding() && !t.replyReported) || !t.tools) {
-            if (this.input && !transcriptFitsInput(heard, this.input)) hooks.onWrongScript?.(heard);
+            if (this.input && !this.fitsUnderstood(heard)) hooks.onWrongScript?.(heard);
             else this.events.onFinal?.(heard);
           }
         }

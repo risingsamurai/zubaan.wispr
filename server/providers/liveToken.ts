@@ -5,8 +5,9 @@
 // https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens — POST v1beta/auth_tokens with
 // x-goog-api-key; the token is the response "name"; the browser passes it as access_token to
 // BidiGenerateContentConstrained.
-import { buildBrowserLiveSetup, buildCommandLiveSetup, liveCmdLang, liveLanguageCode, LIVE_BROWSER_MODEL_DEFAULT, LIVE_BROWSER_VOICE_DEFAULT, LIVE_CONSTRAINED_WS } from '@zubaan/shared';
+import { buildBrowserLiveSetup, buildCommandLiveSetup, liveCmdLang, liveVadFromEnv, APP_UNDERSTOOD_LANGS, liveLanguageCode, LIVE_BROWSER_MODEL_DEFAULT, LIVE_BROWSER_VOICE_DEFAULT, LIVE_CONSTRAINED_WS } from '@zubaan/shared';
 import { commandLiveSystemText } from './brain-prompt.js';
+import { voiceMode } from '../voiceMode.js';
 
 export const LIVE_TOKEN_URL_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
 const TIMEOUT_MS = 6000;
@@ -44,7 +45,7 @@ export async function mintLiveToken(
   const voice = browserLiveVoice(env);
   const handle = typeof opts.resumeHandle === 'string' && /^[\w\-./=+]{1,512}$/.test(opts.resumeHandle) ? opts.resumeHandle : null;
   const setup = mode === 'command'
-    ? buildCommandLiveSetup({ model, voice, input: cmdIn!.code, reply: cmdReply!.code, systemText: commandLiveSystemText(cmdReply!.name), resumeHandle: handle })
+    ? buildCommandLiveSetup({ model, voice, input: cmdIn!.code, reply: cmdReply!.code, systemText: commandLiveSystemText(cmdReply!.name), resumeHandle: handle, vad: liveVadFromEnv(env), asyncReads: env.LIVE_ASYNC_READS !== '0', understand: voiceMode(env) === 'gemini_only' ? APP_UNDERSTOOD_LANGS : undefined })
     : buildBrowserLiveSetup({ lang: lang as 'hi-IN' | 'en-IN', model, voice });
   const now = opts.now || new Date();
   const expiresAt = new Date(now.getTime() + 30 * 60_000).toISOString();

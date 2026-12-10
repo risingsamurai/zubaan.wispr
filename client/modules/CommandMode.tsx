@@ -425,10 +425,10 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
                 <button key={f.id} type="button" data-voice="cmd-feature" data-testid="cmd-feature" data-feature={f.id} data-verdict={f.verdict}
                   onClick={() => setDetail(f)} title={ready ? f.line[L] : `${f.label[L]}: ${L === 'en' ? 'not ready yet' : 'abhi taiyaar nahi'}`}
                   style={{ transform: `translate(${fx}px, ${fy}px)`, width: fSize, height: fSize }}
-                  className={`zc-feature absolute flex flex-col items-center justify-center rounded-full border text-center text-xs leading-tight ${ready ? 'border-teal-400/50 bg-teal-500/10 text-teal-50' : 'border-white/10 bg-white/5 text-white/40 grayscale'}`}>
+                  className={`zc-feature absolute flex flex-col items-center justify-center rounded-full border text-center text-xs leading-tight ${ready ? 'border-teal-400/50 bg-teal-500/10 text-teal-50' : 'border-dashed border-white/25 bg-white/5 text-zinc-300 grayscale'}`}>
                   <span className={fSize >= 64 ? 'text-xl' : 'text-base'}>{f.icon}</span>
                   {fLabel ? <span className="line-clamp-2 max-w-full break-words px-1">{f.label[L]}</span> : <span className="sr-only">{f.label[L]}</span>}
-                  {!ready && fLabel && fSize >= 80 && <span className="text-[12px] text-white/40">{L === 'en' ? 'not ready yet' : 'abhi nahi'}</span>}
+                  {!ready && fLabel && fSize >= 80 && <span className="text-[12px] text-zinc-400">{L === 'en' ? 'not ready yet' : 'abhi nahi'}</span>}
                 </button>
               );
             })}
