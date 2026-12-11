@@ -244,7 +244,7 @@ export const Settings: React.FC<{ language?: string }> = ({ language: uiLang = '
                 : 'Provider: Classic (Rule-based)'}
             </span>
             <span className={`px-2.5 py-0.5 rounded font-mono text-xs ${config.has_llm_key ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'}`}>
-              {config.has_llm_key ? 'Key set' : 'Key not set'}
+              {config.has_llm_key ? tx('Key lagi hai') : tx('Key nahi lagi')}
             </span>
           </div>
         </div>
@@ -339,7 +339,7 @@ export const Settings: React.FC<{ language?: string }> = ({ language: uiLang = '
 
         {/* Silence threshold */}
         <div className="flex justify-between items-center py-2 border-b border-[#262626]">
-          <span className="text-gray-300 font-medium">{tx("End of Utterance Silence Threshold:")}</span>
+          <span className="text-gray-300 font-medium">{tx('Command khatam hone se pehle chuppi:')}</span>
           <select
             value={silenceTimeout}
             onChange={(e) => setSilenceTimeout(e.target.value)}

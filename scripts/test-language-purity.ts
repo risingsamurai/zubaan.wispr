@@ -18,8 +18,10 @@ const LIST = process.argv.includes('--list');
 
 // Romanised Hindi words that must not appear in English mode (whole words, any case)
 const HINDI_WORDS = ['haan', 'nahi', 'nahin', 'kholo', 'kholiye', 'kijiye', 'karein', 'karo', 'kariye', 'hai', 'hain', 'aap', 'aapka', 'abhi', 'taiyaar', 'rupaye', 'rupay', 'boliye', 'bolo', 'kripya', 'sahi', 'theek', 'samajh', 'kaun', 'kya', 'mein', 'ka', 'ki', 'ke', 'ko', 'se', 'par', 'aur', 'wala', 'wali', 'raha', 'rahi', 'rahe', 'dikhao', 'dikhaiye', 'batao', 'baaki', 'jama', 'diye', 'liye', 'sun', 'suno', 'chahiye', 'yahan', 'wahan', 'kuch', 'koi', 'pehle', 'baad', 'din', 'aaj', 'kal', 'hoga', 'hogi', 'gaya', 'gayi', 'chalu', 'band', 'madad', 'wapas', 'naya', 'nayi', 'pura', 'poora', 'bhejo', 'bhejiye', 'likho', 'karoon', 'dobara', 'koshish', 'jod', 'pakka', 'galat', 'natija', 'chhupao', 'baatcheet ki'];
+// English function words: a line made of these in Hindi mode is English text
+const ENGLISH_WORDS = ['the', 'and', 'of', 'to', 'your', 'you', 'are', 'was', 'were', 'for', 'with', 'this', 'that', 'from', 'what', 'when', 'how', 'it', 'its', 'on', 'in', 'by', 'be', 'not', 'can', 'has', 'have', 'at', 'an', 'or', 'if', 'then', 'there', 'here', 'would', 'should', 'my', 'we', 'our', 'they', 'them', 'than', 'into', 'about', 'which', 'who', 'yet', 'nothing', 'every', 'each', 'shows', 'opens', 'say', 'tap'];
 // Allowed everywhere: brand / feature names, honorific with a name, the language picker's own names
-const ALLOW = [...DO_NOT_TRANSLATE, 'ji', 'हिन्दी', 'हिंदी', 'हिं', 'मराठी', 'मरा', 'ಕನ್ನಡ', 'ಕನ್ನ', 'தமிழ்', 'தமி', 'Hindi', 'Kannada', 'Marathi', 'Tamil', 'English', 'Hinglish', 'Kiski Jeb', 'Hisaab', 'Galla', 'Milan', 'Pakki', 'Baat', 'Bolo Aur Becho', 'Apni Bhasha'];
+const ALLOW = [...DO_NOT_TRANSLATE, 'ji', 'हिन्दी', 'हिंदी', 'हिं', 'मराठी', 'मरा', 'ಕನ್ನಡ', 'ಕನ್ನ', 'தமிழ்', 'தமி', 'Hindi', 'Kannada', 'Marathi', 'Tamil', 'English', 'Hinglish', 'Kiski Jeb', 'Hisaab', 'Galla', 'Milan', 'Pakki', 'Baat', 'Bolo Aur Becho', 'Apni Bhasha', 'Ask your shop'];
 
 interface Hit { route: string; text: string }
 
@@ -39,9 +41,12 @@ function offenders(text: string, names: string[], mode: string): string[] {
       const w = l.toLowerCase().match(/[a-z]+/g) || [];
       if (w.some((x) => HINDI_WORDS.includes(x))) out.push(l.slice(0, 90));
     } else {
-      // Hindi mode: a line of English words (3+ Latin letters, not a number/unit/brand) is a leak
-      const latin = (l.match(/[A-Za-z]{3,}/g) || []).filter((x) => !/^(AM|PM|OK|ID|UPI|PDF|SMS|URL|DB|QR|AI|API|Live|Gemini|Aoede|Ctrl|Space|Caps|Lock|Esc|Enter|Tab)$/i.test(x));
-      if (latin.length >= 2) out.push(l.slice(0, 90));
+      // Hindi mode: the Hindi UI is written in Latin letters (Roman Hindi), so Latin letters are not a leak.
+      // A leak is an English sentence: 2+ English function words, or 1 with no Hindi word on the line.
+      const w = l.toLowerCase().match(/[a-z']+/g) || [];
+      const en = w.filter((x) => ENGLISH_WORDS.includes(x)).length;
+      const hi = w.some((x) => HINDI_WORDS.includes(x)) || /[ऀ-ॿ]/.test(l);
+      if (en >= 2 || (en === 1 && !hi && w.length >= 3)) out.push(l.slice(0, 90));
     }
   }
   return out;

@@ -2418,7 +2418,7 @@ export const App: React.FC = () => {
 
             <footer className="px-6 md:px-12 py-12 border-t border-[#1F1F1F] flex flex-col sm:flex-row justify-between items-center text-xs text-[#8A8A8A]">
               <span className="font-light tracking-tight text-white text-sm">Zubaan</span>
-              <span className="mt-2 sm:mt-0 font-mono">{tx("Timestamped record that supports a claim")}</span>
+              <span className="mt-2 sm:mt-0 font-mono">{tx("Samay ke thappe wala record, jo daave ka saath deta hai")}</span>
             </footer>
           </main>
         )}

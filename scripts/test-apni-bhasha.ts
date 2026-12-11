@@ -67,8 +67,10 @@ async function run() {
     await gpage.waitForTimeout(300);
     const summaryHi = await gpage.locator('[data-voice="guest-summary"]').innerText();
     console.log('HI summary:', summaryHi.slice(0, 120));
-    if (!summaryHi.includes('क्या यह सही')) throw new Error('Expected Hindi summary after switch');
-    if (!/हज़ार|हजार/.test(summaryHi)) throw new Error('Expected Hindi amount words');
+    // one script per line (Part 10): a Latin name gives Roman Hindi with amounts in digits; a Devanagari name gives Devanagari words
+    const romanHi = /Kya yeh sahi hai/.test(summaryHi);
+    if (!romanHi && !summaryHi.includes('क्या यह सही')) throw new Error('Expected Hindi summary after switch');
+    if (romanHi ? /[\u0900-\u097F]/.test(summaryHi) || !/₹4,?000/.test(summaryHi) : !/हज़ार|हजार/.test(summaryHi)) throw new Error('Expected Hindi amounts in one script');
 
     // Reply yes in English
     await gpage.click('[data-voice="guest-lang-en"]');
@@ -92,7 +94,7 @@ async function run() {
     await gpage2.click('[data-voice="guest-lang-hi"]');
     await gpage2.waitForTimeout(200);
     const summaryHi2 = await gpage2.locator('[data-voice="guest-summary"]').innerText();
-    if (!summaryHi2.includes('क्या यह सही')) throw new Error('Expected Hindi summary for hi-IN customer');
+    if (!summaryHi2.includes('क्या यह सही') && !/Kya yeh sahi hai/.test(summaryHi2)) throw new Error('Expected Hindi summary for hi-IN customer');
     await Promise.all([
       gpage2.waitForResponse((r) => r.url().includes('/respond') && r.request().method() === 'POST', { timeout: 10000 }),
       gpage2.click('[data-voice="confirm-yes"]'),

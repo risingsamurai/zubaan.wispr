@@ -60,13 +60,13 @@ export const PhoneContacts: React.FC = () => {
     <div className="space-y-2 py-2" data-testid="phone-contacts">
       <div>
         <span className="block text-sm font-medium text-gray-200">{tx('Phone contacts')}</span>
-        <span className="text-xs text-gray-400">{tx('Zubaan can call only these numbers, and only if they are also on CALL_ALLOWLIST in the server .env. Calls are made by an AI that says so first.')}</span>
+        <span className="text-xs text-gray-400">{tx('Zubaan sirf in numbers par call kar sakta hai, aur tabhi jab ye server .env ke CALL_ALLOWLIST mein bhi hon. Call AI karta hai aur pehle yahi batata hai.')}</span>
       </div>
       {setup && (
         <div className={`text-xs ${setup.ready ? 'text-emerald-300' : 'text-amber-300'}`} data-testid="call-setup">
           {setup.ready
             ? `${tx('Calling is set up')} (${setup.provider}, ${setup.allowlist_count} allowlist)`
-            : `${tx('Calling is not set up')}: ${[...setup.missing, ...(setup.public_problem ? [setup.public_problem] : [])].join(', ')}`}
+            : `${tx('Call abhi set nahi hai')}: ${[...setup.missing, ...(setup.public_problem ? [setup.public_problem] : [])].join(', ')}`}
           {setup.warning === 'tunnel' && ` · ${tx('trycloudflare address changes on restart')}`}
         </div>
       )}

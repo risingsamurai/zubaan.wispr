@@ -4,6 +4,7 @@
 
 export const SAY_EN: Record<string, string> = {
   'kya yaad hai': 'what do you remember',
+  'dikhao kaise kaam karti ho': 'show me how you work',
   'Promise Ledger kholo': 'open the Promise Ledger',
   'Sharma ji 2000 ka, 500 advance': 'Sharma ji, 2000, 500 advance',
   'aaj kitna kamaya': 'how much did I make today',
