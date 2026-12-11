@@ -8,8 +8,8 @@ export { route, extractCustomerName, extractLanguageTarget, extractNavTarget, pa
 export type { PartialField, PartialParseResult, PartialDraftResult } from './router.js';
 export { askText, allAskTemplates, ASK_UNREVIEWED } from './i18n.js';
 export type { AskKey } from './i18n.js';
-export { t, tKey, strings, guestT, voiceAck, voiceAckLang, allVoiceAckTemplates, VOICE_ACK_UNREVIEWED, brainUi, readOutText, linkUi, helpContent, helpLabel, helpSpoken, HELP_SCREENS, HELP_COMMANDS, HELP_UNREVIEWED } from './i18n.js';
-export type { I18nStrings, GuestStrings, VoiceAckKey, VoiceAckLang, BrainUiKey, ReadOutKind, HelpScreen, HelpContent, LinkUiKey } from './i18n.js';
+export { t, tKey, strings, guestT, voiceAck, voiceAckLang, allVoiceAckTemplates, VOICE_ACK_UNREVIEWED, brainUi, readOutText, linkUi, memoryUi, allMemoryUi, helpContent, helpLabel, helpSpoken, HELP_SCREENS, HELP_COMMANDS, HELP_UNREVIEWED } from './i18n.js';
+export type { I18nStrings, GuestStrings, VoiceAckKey, VoiceAckLang, BrainUiKey, ReadOutKind, HelpScreen, HelpContent, LinkUiKey, MemoryUiKey } from './i18n.js';
 export * from './errands.js';
 export * from './modules.js';
 export * from './types.js';

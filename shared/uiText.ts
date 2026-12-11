@@ -168,7 +168,7 @@ export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
   'Debug': ['Debug', 'ಡೀಬಗ್', 'डीबग'],
   'Delayed:': ['Delayed:', 'ತಡ:', 'उशीर:'],
   'Deliveries Due': ['Deliveries due', 'ಬಾಕಿ ಡೆಲಿವರಿಗಳು', 'देय डिलिव्हरी'],
-  'Delivery / Payment Due': ['Delivery / payment due', 'ಡೆಲಿವರಿ / ಪಾವತಿ ದಿನ', 'डिलिव्हरी / पेमेंट तारीख'],
+  'Delivery / payment ki tareekh': ['Delivery / payment date', 'ಡೆಲಿವರಿ / ಪಾವತಿ ದಿನ', 'डिलिव्हरी / पेमेंट तारीख'],
   'Delivery:': ['Delivery:', 'ಡೆಲಿವರಿ:', 'डिलिव्हरी:'],
   'Dependencies:': ['Parts:', 'ಭಾಗಗಳು:', 'भाग:'],
   'Design Spec:': ['Design spec:', 'ವಿನ್ಯಾಸ ವಿವರ:', 'डिझाइन तपशील:'],

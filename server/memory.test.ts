@@ -1,16 +1,16 @@
 // Memory (Part 8): learned by code, told only through the yes gate, suggestions never inside a saved write.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { db, initDb } from './db.js';
-import { learnFromOrders, listMemory, suggestionsFor, rememberPayload, findMemory, memoryVisual, resetDemoMemory } from './memory.js';
+import { learnFromOrders, isGenericItem, pruneGenericMemory, listMemory, suggestionsFor, rememberPayload, findMemory, memoryVisual, resetDemoMemory } from './memory.js';
 import { executePlan } from './brain/executor.js';
 import { executeProposal } from './routes/api.js';
 import { resolveReferenceSync } from './search/meaning.js';
 
-const OWNER = 7;
+const OWNER = 77; // own shop: saakh.test.ts adds up owner 7's orders
 const now = new Date().toISOString();
-function addOrder(name: string, item: string, advance = 0) {
+function addOrder(name: string, item: string, advance = 0, owner = OWNER) {
   db.prepare("INSERT INTO commitments (owner_id, customer_name, item, total_amount, advance_paid, balance, status, current_version, created_at, updated_at) VALUES (?, ?, ?, 1000, ?, ?, 'confirmed', 1, ?, ?)")
-    .run(OWNER, name, item, advance, 1000 - advance, now, now);
+    .run(owner, name, item, advance, 1000 - advance, now, now);
 }
 const plan = (tool: string, args: Record<string, unknown>) => ({ language: 'en', steps: [{ tool, args, confidence: 0.9 }], needs_clarification: null, reply_hint: '' }) as any;
 
@@ -34,6 +34,31 @@ describe('learned by code', () => {
     const before = rows.length;
     learnFromOrders(OWNER); // idempotent
     expect(listMemory(OWNER).length).toBe(before);
+  });
+});
+
+describe('generic words are never learned', () => {
+  it('isGenericItem: samaan / item / order / maal / cheez / goods, in every script; real items pass', () => {
+    for (const g of ['samaan', 'Saman', '2 item', 'order', 'Order ka samaan', 'cheez', 'goods', 'maal', 'सामान', 'माल', 'ऑर्डर', 'ಸಾಮಾನು', 'ವಸ್ತು', 'वस्तू', '']) expect(isGenericItem(g), g).toBe(true);
+    for (const r of ['kurta', 'blouse', 'brake pad', 'शर्ट', 'samaan ki almari']) expect(isGenericItem(r), r).toBe(false);
+  });
+  it('two "samaan" orders → no usual_item; an old generic or single-order row is removed (memory rows only)', () => {
+    const OWNER = 71; // own shop: other files (Saakh) count owner 7's orders
+    db.prepare("INSERT OR IGNORE INTO owners (id, name, created_at) VALUES (?, 'Generic memory test shop', ?)").run(OWNER, now);
+    addOrder('Afra', 'samaan', 0, OWNER); addOrder('Afra ji', 'Samaan', 0, OWNER); addOrder('Kavita Rao', 'kurta', 0, OWNER); addOrder('Kavita Rao', 'Kurta', 0, OWNER);
+    const ins = db.prepare("INSERT INTO owner_memory (owner_id, kind, subject, value, source, evidence_count, created_at, updated_at) VALUES (?, ?, ?, ?, 'learned', ?, ?, ?)");
+    ins.run(OWNER, 'usual_item', 'Afra ji', 'Samaan', 2, now, now);
+    ins.run(OWNER, 'usual_item', 'Imran Khan', 'shirt', 1, now, now);
+    ins.run(OWNER, 'note', 'Afra ji', 'samaan', 1, now, now); // not a usual_item: untouched
+    const events = (db.prepare('SELECT COUNT(*) AS n FROM events').get() as any)?.n;
+    learnFromOrders(OWNER);
+    const rows = listMemory(OWNER);
+    expect(rows.some((r) => r.kind === 'usual_item' && /samaan/i.test(r.value))).toBe(false);
+    expect(rows.some((r) => r.kind === 'usual_item' && r.subject === 'Imran Khan')).toBe(false);
+    expect(rows.some((r) => r.kind === 'note' && r.subject === 'Afra ji')).toBe(true);
+    expect(rows.some((r) => r.kind === 'usual_item' && /kurta/i.test(r.value))).toBe(true);
+    expect(pruneGenericMemory(OWNER)).toBe(0);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM events').get() as any)?.n).toBe(events);
   });
 });
 

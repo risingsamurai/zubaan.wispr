@@ -1,7 +1,7 @@
 // i18n completeness (Part 12): every language has every key, nothing is empty, and each line keeps the same
 // {placeholders} as English (a missing {n} would drop a code-made number). No banned words in English lines.
 import { describe, it, expect } from 'vitest';
-import { t, guestT, allVoiceAckTemplates, allAskTemplates, helpContent, HELP_SCREENS } from './i18n.js';
+import { t, guestT, allVoiceAckTemplates, allAskTemplates, helpContent, HELP_SCREENS, allMemoryUi } from './i18n.js';
 import { commandTextTable, COMMAND_FEATURES } from './commandText.js';
 import { LANGUAGES } from './types.js';
 
@@ -60,5 +60,17 @@ describe('i18n completeness', () => {
       expect(BANNED.test(en[k]), `en.${k}: ${en[k]}`).toBe(false);
     }
     for (const f of COMMAND_FEATURES) { expect(f.label.hi && f.label.en, f.id).toBeTruthy(); expect(f.line.hi && f.line.en, f.id).toBeTruthy(); }
+  });
+  it('memory chip strings: every language has every key with the same {n}; Hindi is Devanagari (no Roman Hindi); English has no Hindi', () => {
+    const all = allMemoryUi();
+    const keys = [...new Set(all.map((x) => x.key))];
+    for (const lang of ['hi', 'en', 'kn', 'mr'] as const) for (const k of keys) {
+      const row = all.find((x) => x.lang === lang && x.key === k);
+      expect(row?.text.trim().length, `${lang}.${k}`).toBeGreaterThan(0);
+      expect(holes(row!.text), `${lang}.${k}`).toBe(holes(all.find((x) => x.lang === 'en' && x.key === k)!.text));
+      expect(BANNED.test(row!.text), `${lang}.${k}`).toBe(false);
+    }
+    for (const x of all.filter((r) => r.lang === 'hi')) { expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(true); expect(/\b(yaad|bhoolo|aadat|aksar|seekha|chhupao)\b/i.test(x.text), x.key).toBe(false); }
+    for (const x of all.filter((r) => r.lang === 'en')) expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(false);
   });
 });

@@ -17,7 +17,7 @@ const MODE = process.argv.includes('--mode') ? process.argv[process.argv.indexOf
 const LIST = process.argv.includes('--list');
 
 // Romanised Hindi words that must not appear in English mode (whole words, any case)
-const HINDI_WORDS = ['haan', 'nahi', 'nahin', 'kholo', 'kholiye', 'kijiye', 'karein', 'karo', 'kariye', 'hai', 'hain', 'aap', 'aapka', 'abhi', 'taiyaar', 'rupaye', 'rupay', 'boliye', 'bolo', 'kripya', 'sahi', 'theek', 'samajh', 'kaun', 'kya', 'mein', 'ka', 'ki', 'ke', 'ko', 'se', 'par', 'aur', 'wala', 'wali', 'raha', 'rahi', 'rahe', 'dikhao', 'dikhaiye', 'batao', 'baaki', 'jama', 'diye', 'liye', 'sun', 'suno', 'chahiye', 'yahan', 'wahan', 'kuch', 'koi', 'pehle', 'baad', 'din', 'aaj', 'kal', 'hoga', 'hogi', 'gaya', 'gayi', 'chalu', 'band', 'madad', 'wapas', 'naya', 'nayi', 'pura', 'poora', 'bhejo', 'bhejiye', 'likho', 'karoon', 'dobara', 'koshish', 'jod', 'pakka', 'galat', 'natija', 'chhupao', 'baatcheet ki'];
+const HINDI_WORDS = ['haan', 'nahi', 'nahin', 'kholo', 'kholiye', 'kijiye', 'karein', 'karo', 'kariye', 'hai', 'hain', 'aap', 'aapka', 'abhi', 'taiyaar', 'rupaye', 'rupay', 'boliye', 'bolo', 'kripya', 'sahi', 'theek', 'samajh', 'kaun', 'kya', 'mein', 'ka', 'ki', 'ke', 'ko', 'se', 'par', 'aur', 'wala', 'wali', 'raha', 'rahi', 'rahe', 'dikhao', 'dikhaiye', 'batao', 'baaki', 'jama', 'diye', 'liye', 'sun', 'suno', 'chahiye', 'yahan', 'wahan', 'kuch', 'koi', 'pehle', 'baad', 'din', 'aaj', 'kal', 'hoga', 'hogi', 'gaya', 'gayi', 'chalu', 'band', 'madad', 'wapas', 'naya', 'nayi', 'pura', 'poora', 'bhejo', 'bhejiye', 'likho', 'karoon', 'dobara', 'koshish', 'jod', 'pakka', 'galat', 'natija', 'chhupao', 'baatcheet ki', 'yaad', 'bhoolo', 'aadat', 'aksar', 'seekha', 'baatein', 'sujhaav', 'bataya'];
 // English function words: a line made of these in Hindi mode is English text
 const ENGLISH_WORDS = ['the', 'and', 'of', 'to', 'your', 'you', 'are', 'was', 'were', 'for', 'with', 'this', 'that', 'from', 'what', 'when', 'how', 'it', 'its', 'on', 'in', 'by', 'be', 'not', 'can', 'has', 'have', 'at', 'an', 'or', 'if', 'then', 'there', 'here', 'would', 'should', 'my', 'we', 'our', 'they', 'them', 'than', 'into', 'about', 'which', 'who', 'yet', 'nothing', 'every', 'each', 'shows', 'opens', 'say', 'tap'];
 // Allowed everywhere: brand / feature names, honorific with a name, the language picker's own names
@@ -60,6 +60,7 @@ function offenders(text: string, names: string[], mode: string): string[] {
   const b = await chromium.launch();
   try {
     for (let i = 0; i < 60; i++) { try { await fetch(`${BASE}/api/config`); break; } catch { await sleep(500); } }
+    await fetch(`${BASE}/api/demo-reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); // demo orders + memory rows
     const rows: any[] = await (await fetch(`${BASE}/api/commitments`)).json();
     const names = [...new Set(rows.map((r) => String(r.customer_name || '')).filter(Boolean))];
     for (const mode of MODE === 'both' ? ['en', 'hi'] : [MODE]) {
@@ -83,6 +84,20 @@ function offenders(text: string, names: string[], mode: string): string[] {
       await page.goto(BASE, { waitUntil: 'networkidle' });
       const pl = page.locator('[data-voice="nav-promise-ledger"]').first();
       if (await pl.isVisible().catch(() => false)) { await pl.click(); await sleep(700); const row = page.locator('[data-voice="pl-row"]').first(); if (await row.isVisible().catch(() => false)) { await row.click(); await sleep(800); await visit('commitment-detail'); } }
+      // Memory chip on /command, opened (demo memory rows): English words in English mode, Devanagari in Hindi mode,
+      // never the Roman Hindi labels (YAAD, BHOOLO, AADAT, AKSAR, seekha, CHHUPAO); the Forget tooltip counted too
+      await page.goto(BASE + '/command', { waitUntil: 'networkidle' }); await sleep(900);
+      const tg = page.locator('[data-testid="memory-toggle"]');
+      if ((await tg.getAttribute('aria-expanded').catch(() => null)) !== 'true') await tg.click().catch(() => {});
+      await sleep(500);
+      const memText: string = await page.evaluate(`(() => { const m = document.querySelector('[data-testid="command-memory"]'); if (!m) return ''; return m.innerText + '\\n' + [...m.querySelectorAll('[title]')].map((e) => e.getAttribute('title')).join('\\n'); })()`) as string;
+      const memRows = await page.locator('[data-testid="memory-item"]').count();
+      const ROMAN = /\b(yaad|bhoolo|bhool|aadat|aksar|seekha|chhupao|dikhao|baatein|sujhaav|bataya)\b/i;
+      const memOk = mode === 'en'
+        ? /Memory/.test(memText) && /suggestions only/.test(memText) && /Forget/.test(memText) && !/[ऀ-ॿ]/.test(memText) && !ROMAN.test(memText)
+        : /याद/.test(memText) && /भूल जाओ/.test(memText) && !ROMAN.test(memText) && !/\b(Memory|Habit|Usual|learned|Forget|suggestions)\b/.test(memText);
+      if (!memOk || memRows === 0) hits.push({ route: '/command memory', text: `${memRows} rows: ${memText.replace(/\s+/g, ' ').slice(0, 120)}` });
+      else console.log(`  ✓ memory chip (${memRows} rows) in ${mode === 'en' ? 'English' : 'Devanagari Hindi'}`);
       for (const r of ['/command', '/checklist', '/voice-test']) { await page.goto(BASE + r, { waitUntil: 'networkidle' }); await sleep(800); await visit(r); }
       await ctx.close();
       const byRoute = new Map<string, string[]>();

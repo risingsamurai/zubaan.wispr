@@ -1,5 +1,6 @@
 // server/memory.ts — what Zubaan remembers about the shop (additive owner_memory table; not hash-chained).
-//   learned: by code from confirmed orders — the same item twice for a customer → usual_item; 3+ orders → habit.
+//   learned: by code from confirmed orders — the same real item in 2+ orders of a customer → usual_item (never a generic
+//            word like samaan / item / order / maal); 3+ orders → habit.
 //   told:    the owner says "yaad rakho ..." → a memory.remember proposal, read back, saved only after the yes
 //            through the existing proposal gate; "bhool jao" → memory.forget, also after the yes.
 // Memory only SUGGESTS (a line next to a read-back) or FINDS (nicknames for resolve_reference). It never fills a write:
@@ -13,6 +14,32 @@ export interface MemoryRow { id: number; kind: MemoryKind; subject: string; valu
 
 const clean = (s: unknown, n = 80) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const base = (name: string) => clean(name).replace(/\s+ji$/i, '').toLowerCase();
+
+// Words that name no real item ("samaan", "order", "maal" ...), in hi/en/kn/mr, Roman and native script. An item made
+// only of these (plus fillers like "ka", "wala") is never learned as a usual item.
+const GENERIC_ITEM = new Set([
+  'samaan', 'saman', 'saamaan', 'samān', 'saaman', 'item', 'items', 'order', 'orders', 'cheez', 'cheezein', 'cheeze', 'chiz', 'chij', 'cheej',
+  'goods', 'maal', 'mal', 'stuff', 'thing', 'things', 'product', 'products', 'kaam', 'work', 'job', 'misc', 'other', 'others', 'sab', 'kuch', 'something',
+  'वस्तु', 'सामान', 'समान', 'चीज़', 'चीज', 'चीजें', 'चीज़ें', 'माल', 'आइटम', 'ऑर्डर', 'आर्डर', 'काम', 'कुछ',
+  'ಸಾಮಾನು', 'ಸಾಮಾನ', 'ವಸ್ತು', 'ವಸ್ತುಗಳು', 'ಐಟಂ', 'ಆರ್ಡರ್', 'ಮಾಲು', 'ಕೆಲಸ',
+  'वस्तू', 'वस्तूं', 'काही', 'मालाचे',
+]);
+const FILLER = new Set(['ka', 'ki', 'ke', 'wala', 'wali', 'wale', 'the', 'a', 'an', 'some', 'का', 'की', 'के', 'वाला', 'वाली', 'वाले', 'चा', 'ची', 'चे']);
+/** True when an item names nothing real: only generic words and fillers (digits ignored). */
+export function isGenericItem(item: unknown): boolean {
+  const words = String(item ?? '').toLowerCase().normalize('NFC').replace(/[\d.,;:!?()"'\-/]+/g, ' ').split(/\s+/).filter(Boolean).filter((w) => !FILLER.has(w));
+  return words.length === 0 || words.every((w) => GENERIC_ITEM.has(w));
+}
+
+/** Remove learned usual-item rows that this rule would never create (generic words, or fewer than 2 orders).
+ *  owner_memory rows only; events and hashes are never touched. Returns how many rows were removed. */
+export function pruneGenericMemory(ownerId: number): number {
+  const rows = db.prepare("SELECT id, value, evidence_count FROM owner_memory WHERE owner_id = ? AND kind = 'usual_item' AND source = 'learned'").all(ownerId) as any[];
+  const bad = rows.filter((r) => isGenericItem(r.value) || Number(r.evidence_count) < 2);
+  const del = db.prepare('DELETE FROM owner_memory WHERE id = ?');
+  for (const r of bad) del.run(r.id);
+  return bad.length;
+}
 
 export function listMemory(ownerId: number): MemoryRow[] {
   return db.prepare('SELECT id, kind, subject, value, source, evidence_count, created_at, updated_at FROM owner_memory WHERE owner_id = ? ORDER BY source DESC, evidence_count DESC, updated_at DESC LIMIT 200').all(ownerId) as MemoryRow[];
@@ -36,9 +63,10 @@ export function learnFromOrders(ownerId: number): number {
     const c = byCustomer.get(k) || { name: clean(r.customer_name), items: new Map(), n: 0, adv: 0 };
     c.n++; if (Number(r.advance_paid) > 0) c.adv++;
     const it = clean(r.item, 60); const ik = it.toLowerCase().replace(/^\d+\s*/, '');
-    if (ik) { const e = c.items.get(ik) || { label: it.replace(/^\d+\s*/, ''), n: 0 }; e.n++; c.items.set(ik, e); }
+    if (ik && !isGenericItem(ik)) { const e = c.items.get(ik) || { label: it.replace(/^\d+\s*/, ''), n: 0 }; e.n++; c.items.set(ik, e); }
     byCustomer.set(k, c);
   }
+  pruneGenericMemory(ownerId);
   let n = 0;
   for (const c of byCustomer.values()) {
     for (const e of c.items.values()) if (e.n >= 2) { upsertLearned(ownerId, 'usual_item', c.name, e.label, e.n, now); n++; }

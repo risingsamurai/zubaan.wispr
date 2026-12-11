@@ -382,16 +382,16 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
     const place = () => {
       if (!el) return;
       const r = el.getBoundingClientRect();
-      root.style.setProperty('--zc-panel-top', `${Math.round(r.top)}px`);
+      root.style.setProperty('--zc-panel-top', `${Math.ceil(r.top)}px`); // ceil: never a pixel over the memory above
       root.style.setProperty('--zc-panel-left', `${Math.round(r.left)}px`);
       root.style.setProperty('--zc-panel-width', `${Math.round(r.width)}px`);
-      root.style.setProperty('--zc-panel-height', `${Math.round(r.height)}px`);
+      root.style.setProperty('--zc-panel-height', `${Math.floor(r.height - (Math.ceil(r.top) - r.top))}px`);
       root.dataset.zcSheet = sheet ? 'open' : 'closed';
       root.dataset.zcPanel = panelOpen ? 'open' : 'closed';
     };
     place();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
-    if (el && ro) ro.observe(el);
+    if (el && ro) { ro.observe(el); const wrap = el.parentElement?.querySelector('.zc-brain-wrap'); if (wrap) ro.observe(wrap); } // the slot moves when the Live Brain or memory above it grows
     window.addEventListener('resize', place);
     return () => { ro?.disconnect(); window.removeEventListener('resize', place); };
   }, [sheet, panelOpen]);
@@ -555,7 +555,7 @@ export const CommandMode: React.FC<Props> = ({ language, sessionState, pendingPr
             <button type="button" role="tab" aria-selected={view === 'brain'} data-voice="cmd-view-brain" data-testid="cmd-view-brain" onClick={() => setView('brain')} className="zc-ghost zc-ghost-sm"><Icon name="cpu" size={12} />{T('viewBrain')}</button>
             <button type="button" role="tab" aria-selected={view === 'result'} data-voice="cmd-view-result" data-testid="cmd-view-result" onClick={() => setView('result')} className="zc-ghost zc-ghost-sm"><Icon name="monitor" size={12} />{T('viewResult')}</button>
           </div>
-          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} />{visual && <VisualCard visual={visual} language={language} onClose={() => setVisual(null)} />}<MemoryCard language={language} /></div>
+          <div className="zc-brain-wrap"><LiveBrain nodes={nodes} earMode={earMode} waiting={Boolean(pendingProposal)} language={language} />{visual && visual.topic !== 'memory' && <VisualCard visual={visual} language={language} onClose={() => setVisual(null)} />}<MemoryCard language={language} /></div>
           <div ref={asideRef} id={panelHostId} className="zc-slot" aria-hidden="true" />
         </aside>
       </div>

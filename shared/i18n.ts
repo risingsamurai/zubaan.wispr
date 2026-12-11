@@ -1053,6 +1053,99 @@ export function linkUi(lang: string | null | undefined, key: LinkUiKey): string 
 }
 
 // ─────────────────────────────────────────────────────────────
+// Memory chip and rows on /command (client/ui/MemoryCard.tsx). Hindi is Devanagari here (no Roman Hindi).
+// {n} is filled by code. kn/mr are machine-written and unreviewed (VOICE_ACK_UNREVIEWED).
+export type MemoryUiKey = 'title' | 'suggestOnly' | 'habit' | 'usual' | 'nickname' | 'likes' | 'note' | 'learned' | 'told' | 'forget' | 'empty' | 'errAsk' | 'errServer' | 'show' | 'hide' | 'regular' | 'paysAdvance';
+
+const MEMORY_UI: Record<VoiceAckLang, Record<MemoryUiKey, string>> = {
+  hi: {
+    title: 'याद',
+    suggestOnly: 'सिर्फ़ सुझाव',
+    habit: 'आदत',
+    usual: 'अक्सर',
+    nickname: 'दूसरा नाम',
+    likes: 'पसंद',
+    note: 'नोट',
+    learned: 'सीखा ×{n}',
+    told: 'बताया',
+    forget: 'भूल जाओ',
+    empty: 'अभी कुछ याद नहीं। बोलिए "याद रखो ..."',
+    errAsk: 'भूलने का सवाल नहीं बना।',
+    errServer: 'सर्वर नहीं मिला। फिर कोशिश करें।',
+    show: 'याद दिखाओ',
+    hide: 'याद छुपाओ',
+    regular: 'नियमित ग्राहक',
+    paysAdvance: 'अक्सर एडवांस देते हैं',
+  },
+  en: {
+    title: 'Memory',
+    suggestOnly: 'suggestions only',
+    habit: 'Habit',
+    usual: 'Usual',
+    nickname: 'Nickname',
+    likes: 'Likes',
+    note: 'Note',
+    learned: 'learned ×{n}',
+    told: 'told',
+    forget: 'Forget',
+    empty: 'Nothing remembered yet. Say "remember that ..."',
+    errAsk: 'Could not ask to forget.',
+    errServer: 'Server not reachable. Try again.',
+    show: 'Show memory',
+    hide: 'Hide memory',
+    regular: 'regular customer',
+    paysAdvance: 'usually pays an advance',
+  },
+  kn: {
+    title: 'ನೆನಪು',
+    suggestOnly: 'ಸಲಹೆ ಮಾತ್ರ',
+    habit: 'ಅಭ್ಯಾಸ',
+    usual: 'ಯಾವಾಗಲೂ',
+    nickname: 'ಇನ್ನೊಂದು ಹೆಸರು',
+    likes: 'ಇಷ್ಟ',
+    note: 'ಟಿಪ್ಪಣಿ',
+    learned: 'ಕಲಿತದ್ದು ×{n}',
+    told: 'ಹೇಳಿದ್ದು',
+    forget: 'ಮರೆತುಬಿಡಿ',
+    empty: 'ಇನ್ನೂ ಏನೂ ನೆನಪಿಲ್ಲ. "ನೆನಪಿಡು ..." ಎಂದು ಹೇಳಿ',
+    errAsk: 'ಮರೆಯುವ ಪ್ರಶ್ನೆ ಆಗಲಿಲ್ಲ.',
+    errServer: 'ಸರ್ವರ್ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    show: 'ನೆನಪು ತೋರಿಸಿ',
+    hide: 'ನೆನಪು ಮುಚ್ಚಿ',
+    regular: 'ನಿಯಮಿತ ಗ್ರಾಹಕ',
+    paysAdvance: 'ಸಾಮಾನ್ಯವಾಗಿ ಮುಂಗಡ ಕೊಡುತ್ತಾರೆ',
+  },
+  mr: {
+    title: 'आठवण',
+    suggestOnly: 'फक्त सूचना',
+    habit: 'सवय',
+    usual: 'नेहमीचे',
+    nickname: 'दुसरे नाव',
+    likes: 'आवड',
+    note: 'नोंद',
+    learned: 'शिकले ×{n}',
+    told: 'सांगितले',
+    forget: 'विसरा',
+    empty: 'अजून काही आठवण नाही. "लक्षात ठेव ..." म्हणा',
+    errAsk: 'विसरण्याचा प्रश्न तयार झाला नाही.',
+    errServer: 'सर्व्हर मिळाला नाही. पुन्हा प्रयत्न करा.',
+    show: 'आठवण दाखवा',
+    hide: 'आठवण लपवा',
+    regular: 'नियमित ग्राहक',
+    paysAdvance: 'सहसा आगाऊ रक्कम देतात',
+  },
+};
+
+export function memoryUi(lang: string | null | undefined, key: MemoryUiKey, vars: { n?: number | string } = {}): string {
+  const s = MEMORY_UI[voiceAckLang(lang)][key] || MEMORY_UI.hi[key];
+  return s.replace('{n}', String(vars.n ?? ''));
+}
+
+export function allMemoryUi(): Array<{ lang: VoiceAckLang; key: MemoryUiKey; text: string }> {
+  return (Object.keys(MEMORY_UI) as VoiceAckLang[]).flatMap((lang) => (Object.keys(MEMORY_UI[lang]) as MemoryUiKey[]).map((key) => ({ lang, key, text: MEMORY_UI[lang][key] })));
+}
+
+// ─────────────────────────────────────────────────────────────
 // "Yahan kya ho raha hai" help cards, one per screen.
 // what: 2–3 plain points. say: example commands that the router or the
 // Action Registry handles (checked by shared/helpCards.test.ts).

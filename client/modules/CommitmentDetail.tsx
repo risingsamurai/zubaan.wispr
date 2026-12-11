@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Icon } from '../ui/Icon';
-import { tx } from '@zubaan/shared';
+import { tx, getUiLang } from '@zubaan/shared';
 
 interface CommitmentDetailProps {
   commitmentId: number;
@@ -155,11 +155,12 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
 
   // Format date helper
   const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return 'Abhi tak koi jawab nahi';
+    if (!dateStr) return tx('Abhi tak koi jawab nahi');
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString('hi-IN', {
+      const ul = getUiLang();
+      return d.toLocaleDateString(ul === 'en' ? 'en-IN' : `${ul}-IN`, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -258,7 +259,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
         </div>
 
         {/* Financials & Dates Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-6 border-b border-[#262626]">
+        <div className="grid gap-4 py-6 border-b border-[#262626] [grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))]" data-testid="order-figures">
           <div>
             <span className="text-xs text-gray-500 font-mono block">{tx("Kul Rakam (Total)")}</span>
             <span className="text-2xl font-light text-white mt-0.5 block">
@@ -278,8 +279,8 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
             </span>
           </div>
           <div>
-            <span className="text-xs text-gray-500 font-mono block">{tx("Delivery / Payment Due")}</span>
-            <span className="text-xs text-gray-300 font-mono mt-1 block">
+            <span className="text-xs text-gray-500 font-mono block break-words">{tx("Delivery / payment ki tareekh")}</span>
+            <span className="text-xs text-gray-300 font-mono mt-1 block break-words whitespace-normal">
               {tx("Due:")}{' '}{formatDate(commitment.payment_due_date || commitment.delivery_date)}
             </span>
             <span className="text-xs text-gray-500 block">

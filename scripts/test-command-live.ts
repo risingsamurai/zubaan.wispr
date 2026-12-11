@@ -235,7 +235,12 @@ async function main() {
     console.log('\n[4b] Memory: told only through the yes; forget only after the yes');
     const mem = async () => ((await getJson('/api/memory').catch(() => ({ items: [] }))) as any).items as any[];
     const m0 = await mem();
-    check('Memory card in the Command Center lists the remembered entries', (await page.locator('[data-testid="command-memory"] [data-testid="memory-item"]').count()) === Math.min(8, m0.length), `${m0.length} entries`);
+    const memOpen = async () => { const t = page.locator('[data-testid="memory-toggle"]'); if ((await t.getAttribute('aria-expanded')) !== 'true') { await t.click(); await page.waitForTimeout(300); } };
+    check('Memory is one chip by default (no rows, no header row), the count on it', (await page.locator('[data-testid="command-memory"] [data-testid="memory-item"]').count()) === 0 && (await page.locator('[data-testid="command-memory"] .zc-brain-head').count()) === 0 && new RegExp(`· ${m0.length}\\b`).test(await page.locator('[data-testid="memory-toggle"]').innerText()), `${m0.length} entries`);
+    await memOpen();
+    check('Chip opens it inline: at most 3 one-line rows', (await page.locator('[data-testid="command-memory"] [data-testid="memory-item"]').count()) === Math.min(3, m0.length));
+    owner('aaj ka hisaab'); turnEnd(); await page.waitForTimeout(300);
+    check('a new command closes it', (await page.locator('[data-testid="memory-toggle"]').getAttribute('aria-expanded')) === 'false');
     owner('yaad rakho Ravi ko pocket wali shirt pasand hai');
     const idm = call('memory_remember', { kind: 'preference', subject: 'Ravi', value: 'likes a shirt with a pocket' });
     const rm = await waitResp(idm);
@@ -249,6 +254,7 @@ async function main() {
     const told = m1.find((x) => x.subject === 'Ravi' && /pocket/.test(x.value));
     check('"haan" → the memory is saved as told', Boolean(told) && told.source === 'told', JSON.stringify(told || null));
     await page.waitForTimeout(500);
+    await memOpen();
     const row = page.locator('[data-testid="memory-item"]', { hasText: 'pocket' });
     check('the new entry appears on the Memory card (live update)', (await row.count()) === 1);
     if (told && (await row.count()) === 1) {
