@@ -1053,6 +1053,23 @@ export function linkUi(lang: string | null | undefined, key: LinkUiKey): string 
 }
 
 // ─────────────────────────────────────────────────────────────
+// The one status line at the bottom of an order card (client/modules/CommitmentDetail.tsx). Hindi in Devanagari.
+// kn/mr are machine-written and unreviewed (VOICE_ACK_UNREVIEWED).
+export type OrderStatusKey = 'waiting' | 'confirmed' | 'disputed' | 'notSent';
+const ORDER_STATUS_UI: Record<VoiceAckLang, Record<OrderStatusKey, string>> = {
+  hi: { waiting: 'ग्राहक के जवाब का इंतज़ार', confirmed: 'ग्राहक ने मान लिया', disputed: 'ग्राहक ने आपत्ति की', notSent: 'अभी ग्राहक को नहीं भेजा' },
+  en: { waiting: 'Waiting for customer reply', confirmed: 'Customer confirmed', disputed: 'Customer disagreed', notSent: 'Not sent to the customer yet' },
+  kn: { waiting: 'ಗ್ರಾಹಕರ ಉತ್ತರಕ್ಕೆ ಕಾಯುತ್ತಿದೆ', confirmed: 'ಗ್ರಾಹಕರು ಒಪ್ಪಿದರು', disputed: 'ಗ್ರಾಹಕರು ಆಕ್ಷೇಪಿಸಿದರು', notSent: 'ಇನ್ನೂ ಗ್ರಾಹಕರಿಗೆ ಕಳುಹಿಸಿಲ್ಲ' },
+  mr: { waiting: 'ग्राहकाच्या उत्तराची वाट', confirmed: 'ग्राहकाने मान्य केले', disputed: 'ग्राहकाने आक्षेप घेतला', notSent: 'अजून ग्राहकाला पाठवले नाही' },
+};
+export function orderStatusUi(lang: string | null | undefined, key: OrderStatusKey): string {
+  return ORDER_STATUS_UI[voiceAckLang(lang)][key] || ORDER_STATUS_UI.hi[key];
+}
+export function allOrderStatusUi(): Array<{ lang: VoiceAckLang; key: OrderStatusKey; text: string }> {
+  return (Object.keys(ORDER_STATUS_UI) as VoiceAckLang[]).flatMap((lang) => (Object.keys(ORDER_STATUS_UI[lang]) as OrderStatusKey[]).map((key) => ({ lang, key, text: ORDER_STATUS_UI[lang][key] })));
+}
+
+// ─────────────────────────────────────────────────────────────
 // Memory chip and rows on /command (client/ui/MemoryCard.tsx). Hindi is Devanagari here (no Roman Hindi).
 // {n} is filled by code. kn/mr are machine-written and unreviewed (VOICE_ACK_UNREVIEWED).
 export type MemoryUiKey = 'title' | 'suggestOnly' | 'habit' | 'usual' | 'nickname' | 'likes' | 'note' | 'learned' | 'told' | 'forget' | 'empty' | 'errAsk' | 'errServer' | 'show' | 'hide' | 'regular' | 'paysAdvance';

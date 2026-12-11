@@ -1,7 +1,7 @@
 // i18n completeness (Part 12): every language has every key, nothing is empty, and each line keeps the same
 // {placeholders} as English (a missing {n} would drop a code-made number). No banned words in English lines.
 import { describe, it, expect } from 'vitest';
-import { t, guestT, allVoiceAckTemplates, allAskTemplates, helpContent, HELP_SCREENS, allMemoryUi } from './i18n.js';
+import { t, guestT, allVoiceAckTemplates, allAskTemplates, helpContent, HELP_SCREENS, allMemoryUi, allOrderStatusUi } from './i18n.js';
 import { commandTextTable, COMMAND_FEATURES } from './commandText.js';
 import { LANGUAGES } from './types.js';
 
@@ -71,6 +71,16 @@ describe('i18n completeness', () => {
       expect(BANNED.test(row!.text), `${lang}.${k}`).toBe(false);
     }
     for (const x of all.filter((r) => r.lang === 'hi')) { expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(true); expect(/\b(yaad|bhoolo|aadat|aksar|seekha|chhupao)\b/i.test(x.text), x.key).toBe(false); }
+    for (const x of all.filter((r) => r.lang === 'en')) expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(false);
+  });
+  it('order status line: every language has every key; Hindi in Devanagari; English without Hindi; no banned words', () => {
+    const all = allOrderStatusUi();
+    for (const k of ['waiting', 'confirmed', 'disputed', 'notSent']) for (const lang of ['hi', 'en', 'kn', 'mr']) {
+      const row = all.find((x) => x.lang === lang && x.key === k);
+      expect(row?.text.trim().length, `${lang}.${k}`).toBeGreaterThan(0);
+      expect(BANNED.test(row!.text), `${lang}.${k}`).toBe(false);
+    }
+    for (const x of all.filter((r) => r.lang === 'hi')) expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(true);
     for (const x of all.filter((r) => r.lang === 'en')) expect(/[ऀ-ॿ]/.test(x.text), x.key).toBe(false);
   });
 });

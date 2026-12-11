@@ -92,7 +92,8 @@ export const PromiseLedger: React.FC<PromiseLedgerProps> = ({
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' });
+      const ul = getUiLang();
+      return d.toLocaleDateString(ul === 'en' ? 'en-IN' : `${ul}-IN`, { day: 'numeric', month: 'short' });
     } catch {
       return dateStr;
     }
@@ -175,7 +176,7 @@ export const PromiseLedger: React.FC<PromiseLedgerProps> = ({
                       <td className="p-3.5">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${chip.className}`}>
                           <Icon name={chip.icon} size={14} />
-                          <span>{chip.label}</span>
+                          <span>{tx(chip.label)}</span>
                         </span>
                       </td>
                       <td className="p-3.5 pr-5 text-right">

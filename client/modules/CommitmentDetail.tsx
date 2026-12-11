@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Icon } from '../ui/Icon';
-import { tx, getUiLang } from '@zubaan/shared';
+import { tx, getUiLang, orderStatusUi } from '@zubaan/shared';
 
 interface CommitmentDetailProps {
   commitmentId: number;
@@ -176,7 +176,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return '';
-      return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
     } catch {
       return '';
     }
@@ -205,19 +205,15 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
     );
   }
 
-  // Status mapping
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'acknowledged':
-        return { label: 'Customer ne maana', icon: '✓', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
-      case 'disputed':
-        return { label: 'Customer ne mana kiya', icon: '⚠️', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
-      default:
-        return { label: 'Customer ne abhi jawab nahi diya', icon: '⏳', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
-    }
-  };
-
-  const statusBadge = getStatusBadge(commitment.status);
+  // The status as one quiet line (dot colour + text in the app language)
+  const lang = getUiLang();
+  const statusLine = commitment.status === 'acknowledged'
+    ? { dot: 'bg-teal-400', text: orderStatusUi(lang, 'confirmed') }
+    : commitment.status === 'disputed'
+    ? { dot: 'bg-rose-400', text: orderStatusUi(lang, 'disputed') }
+    : commitment.status === 'private_note'
+    ? { dot: 'bg-gray-500', text: orderStatusUi(lang, 'notSent') }
+    : { dot: 'bg-amber-400', text: orderStatusUi(lang, 'waiting') };
   const isLocalhostLink = commitment.link?.includes('localhost') || commitment.link?.includes('127.0.0.1');
 
   // Timeline events sorted newest first
@@ -237,146 +233,127 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
         <span className="text-xs font-mono text-gray-500">{tx("Order #")}{commitment.id}</span>
       </div>
 
-      {/* Main Order Card */}
-      <div className="bg-[#141414] border border-[#262626] rounded-xl p-6 shadow-xl">
-        {/* Header: Customer Name and Status */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-[#262626]">
-          <div>
-            <span className="text-xs font-mono text-gray-400 uppercase tracking-wider block">{tx("Customer Record")}</span>
-            <h1 className="text-3xl font-light text-white tracking-tight mt-0.5">
-              {commitment.customer_name || 'Grahak'}
-            </h1>
-            <p className="text-xs text-gray-400 mt-1">
-              {tx("Item:")}{' '}<span className="text-gray-200 font-medium">{commitment.item || 'Order'}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${statusBadge.color}`}>
-              <Icon name={statusBadge.icon} size={14} />
-              <span>{statusBadge.label}</span>
-            </span>
-          </div>
+      {/* Main Order Card: 24px padding (16px on phone), 24px between rows, 8px label → value, one divider */}
+      <div className="flex flex-col gap-6 bg-[#141414] border border-[#262626] rounded-xl p-4 sm:p-6 shadow-xl" data-testid="order-card">
+        {/* Header: customer and item (the status is the one line at the bottom) */}
+        <div className="pb-6 border-b border-[#262626]">
+          <span className="text-xs text-gray-400 uppercase tracking-wider block">{tx("Customer Record")}</span>
+          <h1 className="text-3xl font-light text-white tracking-tight mt-2 break-words">
+            {commitment.customer_name || 'Grahak'}
+          </h1>
+          <p className="text-sm text-gray-400 mt-2">
+            {tx("Item:")}{' '}<span className="text-gray-200 font-medium">{commitment.item || 'Order'}</span>
+          </p>
         </div>
 
-        {/* Financials & Dates Grid */}
-        <div className="grid gap-4 py-6 border-b border-[#262626] [grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))]" data-testid="order-figures">
+        {/* Figures and dates: clear columns, one column on a phone */}
+        <div className="grid grid-cols-1 gap-6 sm:[grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))]" data-testid="order-figures">
           <div>
-            <span className="text-xs text-gray-500 font-mono block">{tx("Kul Rakam (Total)")}</span>
-            <span className="text-2xl font-light text-white mt-0.5 block">
+            <span className="text-xs text-gray-400 block">{tx("Kul Rakam (Total)")}</span>
+            <span className="text-2xl font-light text-white mt-2 block">
               ₹{(commitment.total_amount ?? 0).toLocaleString('en-IN')}
             </span>
           </div>
           <div>
-            <span className="text-xs text-gray-500 font-mono block">{tx("Advance Mili")}</span>
-            <span className="text-2xl font-light text-emerald-400 mt-0.5 block">
+            <span className="text-xs text-gray-400 block">{tx("Advance Mili")}</span>
+            <span className="text-2xl font-light text-emerald-400 mt-2 block">
               ₹{(commitment.advance_paid ?? 0).toLocaleString('en-IN')}
             </span>
           </div>
           <div>
-            <span className="text-xs text-gray-500 font-mono block">{tx("Baaqi Rakam (Balance)")}</span>
-            <span className="text-2xl font-medium text-amber-400 mt-0.5 block">
+            <span className="text-xs text-gray-400 block">{tx("Baaqi Rakam (Balance)")}</span>
+            <span className="text-2xl font-medium text-amber-400 mt-2 block">
               ₹{(commitment.balance ?? 0).toLocaleString('en-IN')}
             </span>
           </div>
-          <div>
-            <span className="text-xs text-gray-500 font-mono block break-words">{tx("Delivery / payment ki tareekh")}</span>
-            <span className="text-xs text-gray-300 font-mono mt-1 block break-words whitespace-normal">
-              {tx("Due:")}{' '}{formatDate(commitment.payment_due_date || commitment.delivery_date)}
+          <div data-testid="order-dates">
+            <span className="text-xs text-gray-400 block break-words">{tx("Delivery / payment ki tareekh")}</span>
+            <span className="text-sm text-gray-200 mt-2 block whitespace-nowrap">
+              {tx("Due:")}{' '}{(commitment.payment_due_date || commitment.delivery_date) ? formatDate(commitment.payment_due_date || commitment.delivery_date) : tx("Tareekh tay nahi")}
             </span>
-            <span className="text-xs text-gray-500 block">
-              {tx("Banaya:")}{' '}{formatDate(commitment.created_at)} {formatTime(commitment.created_at)}
+            <span className="text-sm text-gray-500 mt-1 block">
+              {tx("Banaya:")}{' '}<span className="whitespace-nowrap">{formatDate(commitment.created_at)}</span>{formatTime(commitment.created_at) ? <>, <span className="whitespace-nowrap">{formatTime(commitment.created_at)}</span></> : ''}
             </span>
           </div>
         </div>
 
-        {/* Customer Link Card (Step 5) */}
-        <div className="pt-6">
-          <div className="bg-[#1c1c1c] border border-[#333333] rounded-lg p-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-2">
-              <span className="text-xs font-mono uppercase text-gray-400 tracking-wider">
-                {tx("Customer Link (Grahak ki zubaan sunne ke liye)")}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-xs font-mono px-2 py-0.5 rounded border ${
-                  commitment.status === 'acknowledged'
-                    ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
-                    : commitment.status === 'disputed'
-                    ? 'bg-rose-950 text-rose-400 border-rose-800'
-                    : 'bg-amber-950 text-amber-400 border-amber-800'
-                }`}>
-                  {commitment.status === 'acknowledged'
-                    ? '✓ Customer ne maana'
-                    : commitment.status === 'disputed'
-                    ? 'Customer ne mana kiya'
-                    : 'Customer ne abhi jawab nahi diya'}
-                </span>
-                <span className={`text-xs font-mono px-2 py-0.5 rounded ${linkSent ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-zinc-800 text-zinc-400 border border-zinc-700'}`}>
-                  {linkSent ? '✓ Bheja gaya' : 'Abhi bheja nahi'}
-                </span>
-              </div>
-            </div>
+        {/* Customer link: no inner box, no badge */}
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs uppercase text-gray-400 tracking-wider">
+              {tx("Customer Link (Grahak ki zubaan sunne ke liye)")}
+            </span>
+            <span className={`text-xs ${linkSent ? 'text-emerald-400' : 'text-gray-500'}`}>
+              {linkSent ? tx('Bheja gaya') : tx('Abhi bheja nahi')}
+            </span>
+          </div>
 
-            <p className="text-xs font-mono text-gray-200 bg-[#111111] p-2.5 rounded border border-[#2a2a2a] break-all select-all">
-              {commitment.link || 'Link create ho raha hai...'}
-            </p>
+          <p className="mt-2 text-xs font-mono text-gray-300 break-all select-all">
+            {commitment.link || tx('Link ban raha hai...')}
+          </p>
 
-            {isLocalhostLink && (
-              <div className="mt-2 text-xs text-amber-400 flex items-center justify-between">
-                <span>{tx("Ye link sirf is computer par chalega (Localhost)")}</span>
-                {onOpenSettings && (
-                  <button
-                    onClick={onOpenSettings}
-                    data-voice="nav-settings"
-                    className="underline text-amber-300 hover:text-white"
-                  >
-                    {tx("Public URL set karein")}
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3 mt-4">
-              <button
-                onClick={handleCopyLink}
-                data-voice="pl-copy-link"
-                className="px-3.5 py-1.5 bg-[#2a2a2a] hover:bg-[#333333] text-white text-xs font-mono rounded flex items-center gap-1.5 transition"
-              >
-                {linkCopied ? 'Link Copy Ho Gaya!' : 'Link Copy Karo'}
-              </button>
-
-              <button
-                onClick={handleOpenWhatsApp}
-                data-voice="pl-whatsapp"
-                className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium rounded flex items-center gap-1.5 transition"
-              >
-                {tx("WhatsApp Kholo (Send to")}{' '}{commitment.customer_name})
-              </button>
-
-              <button
-                onClick={handleRegenerateLink}
-                disabled={regeneratingLink}
-                data-voice="pl-regenerate-link"
-                className="px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-zinc-300 text-xs font-mono rounded flex items-center gap-1.5 transition border border-[#333333]"
-              >
-                {regenerateSuccess ? '✓ Naya link ban gaya!' : regeneratingLink ? 'Link ban raha hai...' : 'Naya link banayein'}
-              </button>
-
-              {copyBlocked && (
+          {isLocalhostLink && (
+            <div className="mt-2 text-xs text-amber-400 flex flex-wrap items-center justify-between gap-2">
+              <span>{tx("Ye link sirf is computer par chalega (Localhost)")}</span>
+              {onOpenSettings && (
                 <button
-                  onClick={handleCopyLink}
-                  data-voice="pl-copy-link"
-                  className="px-3 py-1 bg-amber-500 text-black text-xs font-bold rounded animate-pulse"
+                  onClick={onOpenSettings}
+                  data-voice="nav-settings"
+                  className="underline text-amber-300 hover:text-white"
                 >
-                  {tx("Pulsing: Yahan tap karke link copy karein")}
+                  {tx("Public URL set karein")}
                 </button>
               )}
             </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 mt-4">
+            <button
+              onClick={handleCopyLink}
+              data-voice="pl-copy-link"
+              className="px-3.5 py-1.5 bg-[#2a2a2a] hover:bg-[#333333] text-white text-xs rounded flex items-center gap-1.5 transition"
+            >
+              {linkCopied ? tx('Link copy ho gaya') : tx('Link Copy Karo')}
+            </button>
+
+            <button
+              onClick={handleOpenWhatsApp}
+              data-voice="pl-whatsapp"
+              className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium rounded flex items-center gap-1.5 transition"
+            >
+              {tx("WhatsApp Kholo (Send to")}{' '}{commitment.customer_name})
+            </button>
+
+            <button
+              onClick={handleRegenerateLink}
+              disabled={regeneratingLink}
+              data-voice="pl-regenerate-link"
+              className="px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-zinc-300 text-xs rounded flex items-center gap-1.5 transition border border-[#333333]"
+            >
+              {regenerateSuccess ? tx('Naya link ban gaya') : regeneratingLink ? tx('Link ban raha hai...') : tx('Naya link banayein')}
+            </button>
+
+            {copyBlocked && (
+              <button
+                onClick={handleCopyLink}
+                data-voice="pl-copy-link"
+                className="px-3 py-1 bg-amber-500 text-black text-xs font-bold rounded animate-pulse"
+              >
+                {tx("Pulsing: Yahan tap karke link copy karein")}
+              </button>
+            )}
           </div>
         </div>
+
+        {/* The one quiet status line: a dot + text in the app language; no badge, no border */}
+        <p className="flex items-center gap-2 text-sm text-gray-300" data-testid="order-status-line" data-status={commitment.status}>
+          <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 rounded-full ${statusLine.dot}`} />
+          <span>{statusLine.text}</span>
+        </p>
       </div>
 
       {/* Verification Card (Step 4) */}
-      <div className="bg-[#141414] border border-[#262626] rounded-xl p-5 shadow-lg">
+      <div className="bg-[#141414] border border-[#262626] rounded-xl p-4 sm:p-6 shadow-lg">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h2 className="text-sm font-semibold text-white">{tx("Record Verification")}</h2>
@@ -409,7 +386,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
               data-voice="pl-toggle-hash"
               className="text-xs font-mono text-gray-400 hover:text-white underline"
             >
-              {showHashDetails ? 'Details Chupao' : 'Hash Details Dikhao'}
+              {showHashDetails ? tx('Details chhupao') : tx('Hash details dikhao')}
             </button>
           </div>
         )}
@@ -432,7 +409,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
       </div>
 
       {/* Connected Items Card */}
-      <div className="bg-[#141414] border border-[#262626] rounded-xl p-5 shadow-lg space-y-4">
+      <div className="bg-[#141414] border border-[#262626] rounded-xl p-4 sm:p-6 shadow-lg space-y-4">
         <div className="flex justify-between items-center">
           <div>
             <h2 className="text-sm font-semibold text-white">{tx("Jude Huye Module (Connected Items)")}</h2>
@@ -540,13 +517,13 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
             data-voice="pl-link-part"
             className="px-4 py-1.5 bg-[#1F1F1F] hover:bg-[#2F2F2F] text-white font-medium rounded transition border border-[#333333] disabled:opacity-50"
           >
-            {linkingPart ? 'Jod rahe hain...' : '+ Part Jodein'}
+            {linkingPart ? tx('Jod rahe hain...') : tx('+ Part jodein')}
           </button>
         </form>
       </div>
 
       {/* Short Plain-Language Timeline (Newest First) */}
-      <div className="bg-[#141414] border border-[#262626] rounded-xl p-6 shadow-lg">
+      <div className="bg-[#141414] border border-[#262626] rounded-xl p-4 sm:p-6 shadow-lg">
         <h2 className="text-sm font-semibold text-white mb-4">
           {tx("Kya Kya Hua (Timeline - Naya Sabse Upar)")}
         </h2>
@@ -562,7 +539,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
 
               if (ev.type === 'created') {
                 title = 'Order bana';
-                subtitle = `₹${commitment.total_amount} ka order, ₹${commitment.advance_paid} advance`;
+                subtitle = `${tx('Kul Rakam (Total)')} ₹${Number(commitment.total_amount ?? 0).toLocaleString('en-IN')} · ${tx('Advance')} ₹${Number(commitment.advance_paid ?? 0).toLocaleString('en-IN')}`;
               } else if (ev.type === 'shared') {
                 title = 'Customer ko link bheja gaya';
                 subtitle = 'Grahak ke jawab ka intezaar';
@@ -578,7 +555,7 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                 title = 'Payment mili';
                 try {
                   const p = JSON.parse(ev.payload_json || '{}');
-                  subtitle = `₹${p.amount || ''} mili`;
+                  subtitle = p.amount != null ? `₹${Number(p.amount).toLocaleString('en-IN')}` : 'Payment jama hui';
                 } catch {
                   subtitle = 'Payment jama hui';
                 }
@@ -597,12 +574,12 @@ export const CommitmentDetail: React.FC<CommitmentDetailProps> = ({
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-white text-sm">{title}</span>
+                      <span className="font-medium text-white text-sm">{tx(title)}</span>
                       <span className="text-xs font-mono text-gray-500 uppercase px-1.5 py-0.5 rounded bg-[#242424]">
                         {tx("by")}{' '}{ev.actor}
                       </span>
                     </div>
-                    <p className="text-gray-300 text-xs">{subtitle}</p>
+                    <p className="text-gray-300 text-xs">{tx(subtitle)}</p>
 
                     {/* Customer Audio Replay Button if available */}
                     {ev.audio_sha256 && (

@@ -87,7 +87,7 @@ export const DisputeTwin: React.FC<{ language?: string; onOpenOrder?: (id: numbe
             <div className="md:col-span-2 bg-[#16213e] border border-[#0f3460] rounded-xl p-5 space-y-4">
               <div className="flex justify-between items-center pb-3 border-b border-[#0f3460]">
                 <h3 className="font-bold text-white text-sm">
-                  {tx("Side-by-Side Account:")}{' '}{selectedDispute.customer_name}
+                  {tx("Dono taraf ki baat:")}{' '}{selectedDispute.customer_name}
                 </h3>
                 <span className="text-xs px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-500/40 uppercase">
                   {selectedDispute.status}
