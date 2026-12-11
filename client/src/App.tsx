@@ -2158,10 +2158,12 @@ export const App: React.FC = () => {
         body: JSON.stringify({ owner_id: 1 }),
       });
       const data = await res.json();
+      // the line after the yes names what was saved: "New order added" only for a new order
+      const doneLine = pendingProposal.kind === 'order.new' ? t(language).orderAdded : voiceAck(language, 'savedDone');
       setPendingProposal(null);
       if (commandOpenRef.current) emitCommandEvent({ type: 'confirmed', result: data.result });
       navigateTo('promise-ledger');
-      setPillCaption(t(language).orderAdded);
+      setPillCaption(doneLine);
       fetchStats();
       setLedgerRefreshTrigger(prev => prev + 1);
       window.dispatchEvent(new CustomEvent('data.changed', { detail: { action: 'order.created' } }));
@@ -2180,7 +2182,7 @@ export const App: React.FC = () => {
           }
         } catch {}
       }
-      return t(language).orderAdded;
+      return doneLine;
   };
   const confirmProposal = async () => {
     if (!pendingProposal) return;

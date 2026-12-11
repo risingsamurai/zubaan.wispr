@@ -708,7 +708,7 @@ export type VoiceAckKey =
   | 'draftReady' | 'waitHaan' | 'notUnderstood' | 'notUnderstoodHint'
   | 'brainFallback' | 'stopped' | 'stepsSkipped' | 'noHistory' | 'notFound'
   | 'riskCount' | 'toCollect' | 'whichOne' | 'askName'
-  | 'langSwitched' | 'trySay' | 'orWord' | 'visualShown' | 'visualEmpty' | 'searchFound' | 'searchNone' | 'resolvedTo' | 'memoryShown' | 'memoryNone' | 'memoryEmpty' | 'waTapOnce';
+  | 'langSwitched' | 'trySay' | 'orWord' | 'visualShown' | 'visualEmpty' | 'searchFound' | 'searchNone' | 'resolvedTo' | 'memoryShown' | 'memoryNone' | 'memoryEmpty' | 'waTapOnce' | 'savedDone';
 
 export type VoiceAckLang = 'hi' | 'en' | 'kn' | 'mr';
 
@@ -747,6 +747,7 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     memoryNone: 'Iska kuch yaad nahi',
     memoryEmpty: 'Kya yaad rakhoon?',
     waTapOnce: 'WhatsApp taiyaar, ek tap karein',
+    savedDone: 'Save ho gaya',
     toCollect: 'Kul {n} rupaye baaki',
     whichOne: 'Kaun sa {name}?',
     askName: 'Grahak ka naam boliye.',
@@ -786,6 +787,7 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     memoryNone: 'Nothing remembered about that',
     memoryEmpty: 'What should I remember?',
     waTapOnce: 'WhatsApp ready, tap once',
+    savedDone: 'Saved',
     toCollect: '{n} rupees to collect',
     whichOne: 'Which {name}?',
     askName: 'Please say the customer name.',
@@ -825,6 +827,7 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     memoryNone: 'ಅದರ ಬಗ್ಗೆ ಏನೂ ನೆನಪಿಲ್ಲ',
     memoryEmpty: 'ಏನು ನೆನಪಿಡಲಿ?',
     waTapOnce: 'WhatsApp ಸಿದ್ಧ, ಒಮ್ಮೆ ಒತ್ತಿ',
+    savedDone: 'ಉಳಿಸಲಾಗಿದೆ',
     toCollect: 'ಒಟ್ಟು {n} ರೂಪಾಯಿ ಬಾಕಿ',
     whichOne: 'ಯಾವ {name}?',
     askName: 'ಗ್ರಾಹಕರ ಹೆಸರು ಹೇಳಿ.',
@@ -864,6 +867,7 @@ const VOICE_ACK: Record<VoiceAckLang, Record<VoiceAckKey, string>> = {
     memoryNone: 'याबद्दल काही लक्षात नाही',
     memoryEmpty: 'काय लक्षात ठेवू?',
     waTapOnce: 'WhatsApp तयार, एकदा दाबा',
+    savedDone: 'जतन झाले',
     toCollect: 'एकूण {n} रुपये बाकी',
     whichOne: 'कोणता {name}?',
     askName: 'ग्राहकाचे नाव सांगा.',
