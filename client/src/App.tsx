@@ -2353,7 +2353,7 @@ export const App: React.FC = () => {
             value={typedCommand}
             onChange={(e) => setTypedCommand(e.target.value)}
             data-voice="typed-command-input"
-            placeholder='Boliye ya type karein (e.g. "Amit ji, teen hazaar ka, ek hazaar advance", "haan", "Amit ji ka order kholo")...'
+            placeholder={tx("Boliye ya type karein (e.g. \"Amit ji, teen hazaar ka, ek hazaar advance\", \"haan\", \"Amit ji ka order kholo\")...")}
             className="flex-1 bg-[#141414] border border-[#262626] rounded px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-gray-400 font-mono transition"
           />
           <button

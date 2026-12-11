@@ -34,6 +34,7 @@ export const UI_TEXT: Record<string, [en: string, kn: string, mr: string]> = {
   'Phone contacts': ['Phone contacts', 'ಫೋನ್ ಸಂಪರ್ಕಗಳು', 'फोन संपर्क'],
   'Zubaan sirf in numbers par call kar sakta hai, aur tabhi jab ye server .env ke CALL_ALLOWLIST mein bhi hon. Call AI karta hai aur pehle yahi batata hai.': ['Zubaan can call only these numbers, and only if they are also on CALL_ALLOWLIST in the server .env. Calls are made by an AI that says so first.', 'Zubaan ಈ ಸಂಖ್ಯೆಗಳಿಗೆ ಮಾತ್ರ ಕರೆ ಮಾಡಬಹುದು, ಅವು ಸರ್ವರ್ .env ನ CALL_ALLOWLIST ನಲ್ಲೂ ಇದ್ದರೆ ಮಾತ್ರ. ಕರೆ ಮಾಡುವುದು AI, ಮೊದಲೇ ಅದನ್ನು ಹೇಳುತ್ತದೆ.', 'Zubaan फक्त या नंबरना कॉल करू शकते, आणि तेही सर्व्हर .env मधील CALL_ALLOWLIST मध्ये असतील तरच. कॉल AI करते आणि आधीच तसे सांगते.'],
   'Calling is set up': ['Calling is set up', 'ಕರೆ ಸಿದ್ಧವಾಗಿದೆ', 'कॉल सेट अप आहे'],
+  'Boliye ya type karein (e.g. \"Amit ji, teen hazaar ka, ek hazaar advance\", \"haan\", \"Amit ji ka order kholo\")...': ['Speak or type (e.g. "Amit ji, three thousand, one thousand advance", "yes", "open Amit ji\'s order")...', 'ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ...', 'बोला किंवा टाइप करा...'],
   'Key lagi hai': ['Key set', 'ಕೀ ಇದೆ', 'की लावली आहे'],
   'Key nahi lagi': ['Key not set', 'ಕೀ ಇಲ್ಲ', 'की लावलेली नाही'],
   'Call abhi set nahi hai': ['Calling is not set up', 'ಕರೆ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ', 'कॉल अजून सेट अप नाही'],
