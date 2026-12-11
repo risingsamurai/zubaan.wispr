@@ -132,13 +132,13 @@ export const COMMAND_LIVE_TOOLS = [
   // writes: they only PROPOSE; the existing "haan" gate saves
   'order_create', 'order_record_payment', 'order_change_date',
   'dependency_add', 'dependency_report_delay', 'spec_create', 'service_add_record', 'memory_remember', 'memory_forget',
+  // customer link: opens the order and points at WhatsApp (one tap by the owner) / copies the link
+  'send_to_customer', 'ui_copy_link',
 ] as const;
 
 /** Tools kept out on purpose, with the FEATURES_CHECK reason. */
 export const COMMAND_HIDDEN_TOOLS: Record<string, string> = {
-  send_to_customer: 'Customer link is Partly: the guest page mixes scripts.',
-  ui_copy_link: 'Customer link is Partly: the guest page mixes scripts.',
-  ui_open_whatsapp: 'Customer link is Partly; WhatsApp also needs one tap by the owner.',
+  ui_open_whatsapp: 'Replaced by send_to_customer: WhatsApp needs one tap by the owner, so the app only points at the button.',
   settings_change_brain_mode: 'Brain modes are Partly; not changed by voice from the Command Center.',
   settings_change_language: 'Replaced by set_language (input / reply / screen).',
   session_stop: 'Replaced by stop (local, under 100 ms).',

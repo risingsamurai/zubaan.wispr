@@ -61,10 +61,10 @@ describe('Command Center tools (Phase B)', () => {
   });
 
   it('a tool that is not exposed is refused with a reason and nothing runs', async () => {
-    const r = await post('/api/command/tool', { name: 'send_to_customer', args: { customer_name: 'Ravi' } });
+    const r = await post('/api/command/tool', { name: 'ui_open_whatsapp', args: { customer_name: 'Ravi' } });
     expect(r.status).toBe(400);
     expect(r.j.tool_result).toMatchObject({ ok: false, error: 'COMMAND_TOOL_NOT_READY' });
-    expect(r.j.tool_result.reason).toMatch(/Partly/);
+    expect(r.j.tool_result.reason).toMatch(/one tap/);
   });
 
   it('show_visual: chart data from the database only (a number the model sends is ignored); read only', async () => {

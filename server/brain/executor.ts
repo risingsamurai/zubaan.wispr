@@ -100,10 +100,14 @@ export function executePlan(
         success: true,
         action_type: 'nav',
         executed_immediately: true,
+        // WhatsApp needs one tap by the owner (browsers block opening it from speech): open the order and POINT at
+        // the button; nothing is sent by the app
         result_data: resolved?.kind === 'one'
-          ? { client_action: 'open_order', commitment_id: resolved.row.id, customer_name: resolved.row.customer_name, then_press: 'pl-whatsapp' }
+          ? { client_action: 'open_order', commitment_id: resolved.row.id, customer_name: resolved.row.customer_name, then_point: 'pl-whatsapp' }
           : { client_action: 'navigate', screen: tool === 'dispute_propose' ? 'dispute-twin' : 'promise-ledger' },
+        ...(tool === 'send_to_customer' ? { spoken_reply: voiceAck(planLang, resolved?.kind === 'one' ? 'waTapOnce' : 'askName') } : {}),
       });
+      if (tool === 'send_to_customer') report.overall_reply = voiceAck(planLang, resolved?.kind === 'one' ? 'waTapOnce' : 'askName');
       continue;
     }
 

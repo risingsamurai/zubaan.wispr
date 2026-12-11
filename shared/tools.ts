@@ -290,7 +290,7 @@ export const CORE_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'send_to_customer',
-    description: 'Send the customer link or quote via WhatsApp or SMS.',
+    description: 'Get the customer link ready to send on WhatsApp: opens the order and points at the WhatsApp button. The owner taps it once; the app never sends by itself.',
     kind: 'write',
     consequential: true,
     parameters: {

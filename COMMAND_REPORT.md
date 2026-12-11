@@ -204,8 +204,7 @@ How a tool runs:
 
 | Tool | Why |
 |---|---|
-| send_to_customer, ui_copy_link | Customer link is Partly (guest page mixes scripts). |
-| ui_open_whatsapp | Customer link is Partly; WhatsApp needs one tap by the owner. |
+| ui_open_whatsapp | Replaced by send_to_customer: WhatsApp needs one tap by the owner. |
 | settings_change_brain_mode | Brain modes are Partly. |
 | settings_change_language | Replaced by set_language. |
 | session_stop | Replaced by local stop. |
@@ -214,7 +213,7 @@ How a tool runs:
 | ui_press | Free button presses are not given to the Live model. |
 | Others | payment_record, read_business_query, nav_screen, nav_home, nav_row and get_slip duplicate tools that are listed above. |
 
-**Greyed on the Command ring:** Galla Milan (while counting, other commands are refused) and Customer link (the Hindi summary repeats "ji").
+**Greyed on the Command ring:** Galla Milan (while counting, other commands are refused). Customer link is no longer greyed (fixed 11 Dec: one "ji", one script per line; send_to_customer and ui_copy_link are Live tools, WhatsApp needs one tap).
 
 ## 5. Number guard
 - Every number Gemini says is compared with the numbers in the app's own line for that turn.

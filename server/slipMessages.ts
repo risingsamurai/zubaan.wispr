@@ -73,8 +73,23 @@ interface OrderLike {
   delivery_date?: string | null;
 }
 
-function tmpl(kind: SlipKind, lang: SlipLang, data: Record<string, any>): string {
-  const cust = data.customer_name || (lang === 'hi' ? 'ग्राहक' : 'Customer');
+function tmpl(kind: SlipKind, lang: SlipLang, data: Record<string, any>, oneScript = false): string {
+  const custRaw = String(data.customer_name || '').replace(/\s+/g, ' ').trim();
+  // one "ji" only: a stored "Sharma ji" / "शर्मा जी" is not given a second one
+  const custBase = custRaw.replace(/\s+(ji|jee|जी)$/i, '').trim();
+  const cust = custRaw || (lang === 'hi' ? 'ग्राहक' : 'Customer');
+  // one script per line: a name or item typed in Latin letters makes the Hindi line Roman Hindi (amounts in digits,
+  // date by code), never Devanagari words with Latin names in the middle
+  // (the customer link page only: stored slips keep their earlier form)
+  const roman = oneScript && lang === 'hi' && /[A-Za-z]/.test(custRaw + ' ' + String(data.item || ''));
+  const rs = (n: unknown) => { const v = Number(n || 0); return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`; };
+  const rdate = (() => {
+    const iso = data.delivery_date || data.date || data.new_date;
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? `${Number(m[3])} ${EN_MONTHS[Number(m[2]) - 1]} ${m[1]}` : iso ? String(iso) : 'tay nahi';
+  })();
+  // one ji: on the customer page always; stored slips keep the earlier name + जी unless the name already has it
+  const hiName = custBase ? (roman ? `${custBase} ji` : oneScript || custBase !== custRaw ? `${custBase} जी` : `${cust} जी`) : (roman ? 'Grahak ji' : 'ग्राहक जी');
   const item = data.item || '';
   const total = data.total_amount != null ? moneyWords(Number(data.total_amount), lang) : '';
   const advance = data.advance_paid != null ? moneyWords(Number(data.advance_paid), lang) : '';
@@ -86,23 +101,29 @@ function tmpl(kind: SlipKind, lang: SlipLang, data: Record<string, any>): string
 
   switch (kind) {
     case 'order_summary':
+      if (roman) return `${hiName}, ${item ? `${item}, ` : ''}kul ${rs(data.total_amount)}, advance ${rs(data.advance_paid)}, baaki ${rs(data.balance)}, delivery ${rdate}. Kya yeh sahi hai?`;
       if (lang === 'hi') {
-        return `${cust} जी, ${item ? `${item}, ` : ''}कुल ${total}, एडवांस ${advance}, बाकी ${balance}, डिलीवरी ${date}. क्या यह सही है?`;
+        return `${hiName}, ${item ? `${item}, ` : ''}कुल ${total}, एडवांस ${advance}, बाकी ${balance}, डिलीवरी ${date}. क्या यह सही है?`;
       }
       return `${cust}, ${item ? `${item}, ` : ''}total ${total}, advance ${advance}, balance ${balance}, delivery ${date}. Is this correct?`;
     case 'payment':
-      if (lang === 'hi') return `${cust} जी, ${amount} की पेमेंट मिली. बाकी ${balance}.`;
+      if (roman) return `${hiName}, ${rs(data.amount ?? data.total_amount)} ki payment mili. Baaki ${rs(data.balance)}.`;
+      if (lang === 'hi') return `${hiName}, ${amount} की पेमेंट मिली. बाकी ${balance}.`;
       return `${cust}, payment of ${amount} received. Balance ${balance} remaining.`;
     case 'date_change':
-      if (lang === 'hi') return `${cust} जी, डिलीवरी तारीख ${date} कर दी गई.`;
+      if (roman) return `${hiName}, delivery ki tareekh ${rdate} kar di gayi.`;
+      if (lang === 'hi') return `${hiName}, डिलीवरी तारीख ${date} कर दी गई.`;
       return `${cust}, delivery date changed to ${date}.`;
     case 'dispute':
-      if (lang === 'hi') return `${cust} जी, आपके ऑर्डर पर आपत्ति दर्ज हुई${note ? `: ${note}` : ''}.`;
+      if (roman) return `${hiName}, aapke order par aapatti darj hui${note ? `: ${note}` : ''}.`;
+      if (lang === 'hi') return `${hiName}, आपके ऑर्डर पर आपत्ति दर्ज हुई${note ? `: ${note}` : ''}.`;
       return `${cust}, a dispute was recorded on your order${note ? `: ${note}` : ''}.`;
     case 'reply':
       if (decision === 'haan' || decision === 'yes') {
+        if (roman) return `${cust} ne pushti ki: haan, sahi hai.`;
         return lang === 'hi' ? `${cust} ने पुष्टि की: हाँ, सही है.` : `${cust} confirmed: yes, that is correct.`;
       }
+      if (roman) return `${cust} ne aapatti jatayi${note ? `: ${note}` : ''}.`;
       if (lang === 'hi') return `${cust} ने आपत्ति जताई${note ? `: ${note}` : ''}.`;
       return `${cust} raised an objection${note ? `: ${note}` : ''}.`;
     case 'note':
@@ -581,7 +602,7 @@ export function buildGuestSummary(comm: OrderLike, lang: SlipLang): string {
     advance_paid: comm.advance_paid,
     balance: comm.balance,
     delivery_date: comm.delivery_date,
-  });
+  }, true); // the customer page: one script, one ji
 }
 
 // ── Async note translation helper (used by routes for free-text replies) ─────

@@ -12,7 +12,7 @@ const WRITE_PATHS: Array<[RegExp, string]> = [
   [/^chainmind\.(report-delay|update)$/, 'dependency_report_delay'],
   [/^visual-promise\.(create-spec|revise)$/, 'spec_create'],
   [/^service-dna\.add$/, 'service_add_record'],
-  // Customer link is Partly (FEATURES_CHECK): she opens the order; send_to_customer joins once the guest page is fixed
+  // Customer link: she opens the order (send_to_customer then points at WhatsApp for the owner's one tap)
   [/^(promise-ledger\.(send-link|regenerate-link)|chainmind\.send-whatsapp|futuresight\.notify|visual-promise\.share)$/, 'order_open'],
   [/^(dispute-twin\.(propose|close))$/, 'nav_open'], // In progress: she opens the page and says it is not ready yet
   [/^settings\.contact-(add|remove)$/, 'nav_open'],   // Settings → contacts: opened by voice, filled by the owner

@@ -990,6 +990,19 @@ export const App: React.FC = () => {
             await ackThen(voiceAck(language, 'openOrder', { name: data.customer_name }), () => openOrder(Number(data.commitment_id)));
             ghostRelease();
             if (data.then_press) await pressByDataVoice(String(data.then_press), 2500);
+            if (data.then_point) {
+              // WhatsApp: the ghost cursor points at the button and it pulses; the owner taps it once (never pressed by code)
+              let el: Element | null = null;
+              for (let i = 0; i < 25 && !el; i++) { el = document.querySelector(`[data-voice="${String(data.then_point)}"]`); if (!el) await new Promise((r) => setTimeout(r, 100)); }
+              if (el) {
+                (el as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
+                el.setAttribute('data-tap-here', '1');
+                window.setTimeout(() => el?.removeAttribute('data-tap-here'), 12000);
+                await ghostTo(el, voiceAck(language, 'waTapOnce'));
+                ghostRelease(4000);
+              }
+              if (r.spoken_reply) await sayLine(r.spoken_reply);
+            }
             break;
           case 'navigate': {
             const screen = normalizeScreen(data.screen);

@@ -68,7 +68,7 @@ async function main() {
     browser = await chromium.launch({ args }).catch(() => chromium.launch({ channel: 'chrome', args }));
     const context = await browser.newContext({ permissions: ['microphone'], viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
-    await page.addInitScript(() => { (window as any).__zubaanSpokenLog = []; (window as any).__zubaanUtteredLog = []; (window as any).__cmdEvents = []; window.addEventListener('zubaan:command-event', (e: any) => (window as any).__cmdEvents.push(e.detail)); });
+    await page.addInitScript(() => { (window as any).__zubaanSpokenLog = []; (window as any).__zubaanUtteredLog = []; (window as any).__cmdEvents = []; (window as any).__waOpened = 0; const o = window.open.bind(window); window.open = ((u?: any, ...a: any[]) => { if (/wa\.me|whatsapp/i.test(String(u))) { (window as any).__waOpened++; return null; } return o(u, ...a); }) as any; window.addEventListener('zubaan:command-event', (e: any) => (window as any).__cmdEvents.push(e.detail)); });
     page.on('pageerror', (e: Error) => { failures++; console.log('  ✗ page error:', e.message); });
 
     // Mock Gemini Live socket
@@ -125,7 +125,7 @@ async function main() {
     const names = decls.map((x) => x.name);
     check('the token request locked this same setup on the server (mode command)', tokenBodies.some((b) => JSON.stringify(b.bidiGenerateContentSetup?.tools) === JSON.stringify(cmdSetup?.setup.tools)));
     check('tools of Working features: reads, navigation and propose-only writes', ['nav_open', 'order_open', 'read_daily_hisaab', 'read_risk_list', 'order_create', 'order_record_payment', 'dependency_report_delay', 'set_language', 'stop', 'exit_command_center'].every((x) => names.includes(x)), `${names.length} tools`);
-    check('not exposed: customer link, WhatsApp, brain mode (ui_press is exposed: every control by its id)', names.includes('ui_press') && !['send_to_customer', 'ui_copy_link', 'ui_open_whatsapp', 'settings_change_brain_mode'].some((x) => names.includes(x)));
+    check('customer link tools exposed (send_to_customer, ui_copy_link); not exposed: ui_open_whatsapp, brain mode (ui_press is exposed: every control by its id)', names.includes('ui_press') && names.includes('send_to_customer') && names.includes('ui_copy_link') && !['ui_open_whatsapp', 'settings_change_brain_mode'].some((x) => names.includes(x)));
     check('writes, ui_press and report_owner_reply are BLOCKING (Gemini waits for the real result); reads and page moves NON_BLOCKING (talk while acting)', decls.filter((x) => ['order_create', 'order_record_payment', 'order_change_date', 'dependency_add', 'ui_press', 'report_owner_reply', 'set_language'].includes(x.name)).every((x) => x.behavior === 'BLOCKING') && decls.find((x) => x.name === 'nav_open')?.behavior === 'NON_BLOCKING');
     check('persona system instruction locked in', /You are Zubaan, a multilingual voice assistant/.test(cmdSetup?.setup.systemInstruction?.parts?.[0]?.text || ''));
     check('session resumption + context compression on; thoughts off', Boolean(cmdSetup?.setup.sessionResumption) && Boolean(cmdSetup?.setup.contextWindowCompression) && cmdSetup?.setup.generationConfig?.thinkingConfig?.includeThoughts === false);
@@ -303,11 +303,19 @@ async function main() {
     await page.waitForTimeout(700);
     check('a Hindi opening is not flagged', !(await page.evaluate(() => (window as any).__cmdEvents.map((e: any) => e.type))).includes('language-guard'));
 
-    console.log('\n[6] Not ready / other script');
+    console.log('\n[6] Customer link: WhatsApp needs one tap; not ready / other script');
     owner('Ravi ko link bhejo');
     const id6 = call('send_to_customer', { customer_name: 'Ravi' });
     const r6 = await waitResp(id6);
-    check('a feature that is not ready is refused with a reason', r6?.response?.ok === false && r6?.response?.error === 'COMMAND_TOOL_NOT_READY', JSON.stringify(r6?.response));
+    check('send_to_customer opens the order and says one tap is needed (nothing sent by the app)', r6?.response?.ok === true && r6?.response?.proposal === false && /tap/i.test(String(r6?.response?.say)), JSON.stringify(r6?.response));
+    let tapEl = 0;
+    for (let i = 0; i < 30 && !tapEl; i++) { tapEl = await page.locator('[data-voice="pl-whatsapp"][data-tap-here="1"]').count(); if (!tapEl) await page.waitForTimeout(150); }
+    check('the WhatsApp button is pointed at (pulses), never pressed by code', tapEl === 1 && (await page.evaluate(() => (window as any).__waOpened || 0)) === 0);
+    turnEnd(); await page.waitForTimeout(300);
+    owner('dispute kholo');
+    const id6b = call('ui_open_whatsapp', { customer_name: 'Ravi' });
+    const r6b = await waitResp(id6b);
+    check('a tool that is not exposed is refused with a reason', r6b?.response?.ok === false && r6b?.response?.error === 'COMMAND_TOOL_NOT_READY', JSON.stringify(r6b?.response));
     turnEnd(); await page.waitForTimeout(300);
     const screenBefore = await page.evaluate(() => document.body.innerText.length);
     owner('روی کا آرڈر کھولو');

@@ -27,7 +27,7 @@ export const COMMAND_FEATURES: CommandFeature[] = [
   { id: 'deal', screen: 'baat-pakki', icon: '🤝', verdict: 'working', label: { hi: 'Baat Pakki', en: 'Baat Pakki' }, line: { hi: 'Mol-bhav sunkar order banata hai.', en: 'Listens to a haggle and drafts the order.' }, names: ['baat pakki', 'sauda'] },
   { id: 'saakh', screen: 'saakh', icon: '📊', verdict: 'working', label: { hi: 'Saakh', en: 'Saakh' }, line: { hi: 'Aay aur udhaar ki report.', en: 'Income and credit report.' }, names: ['saakh', 'report'] },
   { id: 'settings', screen: 'settings', icon: '⚙️', verdict: 'working', label: { hi: 'Settings', en: 'Settings' }, line: { hi: 'Dimaag, awaaz aur Panch ke niyam.', en: 'Brain mode, voice and Panch rules.' }, names: ['settings', 'setting'] },
-  { id: 'customer-link', screen: 'promise-ledger', icon: '📱', verdict: 'partly', label: { hi: 'Grahak link', en: 'Customer link' }, line: { hi: 'Grahak haan ya nahi bolta hai.', en: 'The customer says yes or no.' }, reason: { hi: 'Chalta hai, par Hindi saransh mein "ji" do baar aata hai.', en: 'Works, but the Hindi summary repeats "ji".' }, names: ['customer link', 'grahak link'] },
+  { id: 'customer-link', screen: 'promise-ledger', icon: '📱', verdict: 'working', label: { hi: 'Grahak link', en: 'Customer link' }, line: { hi: 'Grahak haan ya nahi bolta hai.', en: 'The customer says yes or no.' }, names: ['customer link', 'grahak link'] },
 ];
 
 const T = {
@@ -103,7 +103,7 @@ export function stepLabel(tool: string, lang?: string | null): { icon: string; l
     nav_open: ['🧭', 'Screen khola', 'Screen opened'], nav_screen: ['🧭', 'Screen khola', 'Screen opened'], nav_back: ['↩️', 'Peeche gaye', 'Went back'], nav_home: ['🏠', 'Home khola', 'Home opened'],
     nav_row: ['📂', 'Row khola', 'Row opened'], ui_verify_record: ['🛡️', 'Record jaancha', 'Record checked'], read_latest_customer_clip: ['🎧', 'Clip suni', 'Clip found'],
     search_slips: ['💬', 'Slip khoji', 'Slips searched'], list_slips: ['💬', 'Slips dikhayi', 'Slips shown'], read_business_query: ['📊', 'Jawab diya', 'Answered'],
-    memory_list: ['•', 'Yaad dekha', 'Memory read'], memory_remember: ['•', 'Yaad rakhna', 'Remember'], memory_forget: ['•', 'Bhoolna', 'Forget'],
+    memory_list: ['•', 'Yaad dekha', 'Memory read'], ui_copy_link: ['•', 'Link copy', 'Copy link'], memory_remember: ['•', 'Yaad rakhna', 'Remember'], memory_forget: ['•', 'Bhoolna', 'Forget'],
   };
   const m = M[tool];
   return m ? { icon: m[0], label: L === 'en' ? m[2] : m[1] } : { icon: '•', label: tool.replace(/_/g, ' ').slice(0, 20) };

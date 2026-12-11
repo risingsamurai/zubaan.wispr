@@ -69,7 +69,8 @@ describe('Apni Bhasha — slip_messages data layer', () => {
     const row = db.prepare('SELECT * FROM slip_messages WHERE id = ?').get(id) as any;
     expect(row.kind).toBe('order_summary');
     expect(row.translation_method).toBe('template');
-    expect(row.text_hi).toContain('शर्मा'.length ? 'Sharma ji' : ''); // name kept as-is
+    expect(row.text_hi).toContain('Sharma जी'); // one ji (was 'Sharma ji जी')
+    expect(row.text_hi).not.toContain('ji जी');
     expect(row.text_hi).toContain('क्या यह सही है');
     expect(row.text_hi).toContain('5 दिसंबर 2026');
     expect(row.text_en).toContain('Is this correct?');
@@ -209,10 +210,11 @@ describe('Apni Bhasha — slip_messages data layer', () => {
   it('buildGuestSummary produces hi and en from DB values only', () => {
     const hi = buildGuestSummary({ customer_name: 'Asha', item: 'Suit', total_amount: 2000, advance_paid: 500, balance: 1500, delivery_date: '2026-12-05' }, 'hi');
     const en = buildGuestSummary({ customer_name: 'Asha', item: 'Suit', total_amount: 2000, advance_paid: 500, balance: 1500, delivery_date: '2026-12-05' }, 'en');
-    expect(/[ऀ-ॿ]/.test(hi)).toBe(true);
+    // a Latin name on the Hindi customer page: one script (Roman Hindi), amounts and date by code (Part 10)
+    expect(/[ऀ-ॿ]/.test(hi)).toBe(false);
+    expect(hi).toBe('Asha ji, Suit, kul ₹2,000, advance ₹500, baaki ₹1,500, delivery 5 December 2026. Kya yeh sahi hai?');
     expect(en).toContain('Is this correct?');
     expect(en).toContain('5 December 2026');
-    expect(hi).toContain('क्या यह सही है');
     expect(fmtDate('hi', '2026-01-09')).toBe('9 जनवरी 2026');
     expect(fmtDate('en', '2026-01-09')).toBe('9 January 2026');
   });
